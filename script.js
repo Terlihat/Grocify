@@ -1,4 +1,22 @@
 document.addEventListener('DOMContentLoaded', () => {
+    // --- SVG ICONS LIBRARY (Inline & Offline Ready) ---
+    const ICONS = {
+        calendar: `<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg>`,
+        box: `<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>`,
+        wallet: `<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg>`,
+        whatsapp: `<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>`,
+        trash: `<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>`,
+        check: `<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`,
+        minus: `<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/></svg>`,
+        plus: `<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>`,
+        catUmum: `<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>`,
+        catSayur: `<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg>`,
+        catDaging: `<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 12c.94-3.46 4.94-6 8.5-6 3.56 0 6.06 2.54 7 6-.94 3.47-3.44 6-7 6s-7.56-2.53-8.5-6Z"/><path d="M18 12v.5"/><path d="M16 17.93a9.77 9.77 0 0 1 0-11.86"/><path d="M7 10.67C7 8 5.58 5.97 2.73 5.5c-1 1.5-1 5 .23 6.5-1.24 1.5-1.24 5-.23 6.5C5.58 18.03 7 16 7 13.33"/></svg>`,
+        catBumbu: `<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4"/><path d="m4.93 4.93 2.83 2.83"/><path d="M2 12h4"/><path d="m19.07 4.93-2.83 2.83"/><path d="M22 12h-4"/><path d="M12 18a6 6 0 1 0 0-12 6 6 0 0 0 0 12Z"/><path d="M12 18v4"/></svg>`,
+        catMinuman: `<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/><line x1="6" x2="6" y1="2" y2="4"/><line x1="10" x2="10" y1="2" y2="4"/><line x1="14" x2="14" y1="2" y2="4"/></svg>`,
+        catBersih: `<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></svg>`
+    };
+
     // --- DOM Elements ---
     const dashboardView = document.getElementById('dashboard-view');
     const memoView = document.getElementById('memo-view');
@@ -39,6 +57,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const optSearch = document.getElementById('opt-search');
     const optRename = document.getElementById('opt-rename');
     const optShare = document.getElementById('opt-share');
+    const optEditCheckedName = document.getElementById('opt-edit-checked-name');
     const optEditCheckedPrice = document.getElementById('opt-edit-checked-price');
     const optUncheckAll = document.getElementById('opt-uncheck-all');
     const optCheckAll = document.getElementById('opt-check-all');
@@ -79,18 +98,16 @@ document.addEventListener('DOMContentLoaded', () => {
         document.documentElement.style.setProperty('--primary-color', color);
         localStorage.setItem('grocify_theme', themeName);
         
-        if(themeName.startsWith('light-')) {
-            document.body.classList.add('light-theme');
-        } else {
-            document.body.classList.remove('light-theme');
+        const isLight = themeName.startsWith('light-');
+        document.body.classList.toggle('light-theme', isLight);
+
+        const metaThemeColor = document.querySelector('meta[name="theme-color"]');
+        if (metaThemeColor) {
+            metaThemeColor.setAttribute('content', isLight ? '#ffffff' : '#1e1e1e');
         }
         
         document.querySelectorAll('.theme-tile').forEach(tile => {
-            if(tile.getAttribute('data-theme') === themeName) {
-                tile.classList.add('active');
-            } else {
-                tile.classList.remove('active');
-            }
+            tile.classList.toggle('active', tile.getAttribute('data-theme') === themeName);
         });
     };
     
@@ -110,9 +127,8 @@ document.addEventListener('DOMContentLoaded', () => {
         localStorage.setItem('grocify_memo', e.target.value);
     });
 
-    // --- ENGINES: NAVBAR NAVIGATION SWITCHER (DIOPTIMALKAN TANPA BLOCKING) ---
+    // --- ENGINES: NAVBAR NAVIGATION SWITCHER ---
     const switchTab = (tabName, isPopStateTriggered = false) => {
-        // Logika pushState hanya berjalan jika tab benar-benar berubah lewat klik manual
         if (!isPopStateTriggered && currentActiveTab !== tabName) {
             if (tabName !== 'dashboard') {
                 if (currentActiveTab === 'dashboard') {
@@ -125,14 +141,9 @@ document.addEventListener('DOMContentLoaded', () => {
         
         currentActiveTab = tabName;
         navItems.forEach(item => {
-            if(item.getAttribute('data-tab') === tabName) {
-                item.classList.add('active');
-            } else {
-                item.classList.remove('active');
-            }
+            item.classList.toggle('active', item.getAttribute('data-tab') === tabName);
         });
 
-        // Selalu pastikan display disinkronkan tanpa interupsi 'return early'
         dashboardView.style.display = (tabName === 'dashboard') ? 'flex' : 'none';
         memoView.style.display = (tabName === 'memo') ? 'flex' : 'none';
         themeView.style.display = (tabName === 'theme') ? 'flex' : 'none';
@@ -175,11 +186,20 @@ document.addEventListener('DOMContentLoaded', () => {
         return `${day}-${month}-${year}`;
     };
 
+    const escapeHTML = (str) => {
+        return String(str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+    };
+
     // --- DASHBOARD RENDERING ---
     const renderDashboard = () => {
         listsContainer.innerHTML = '';
         if(appData.length === 0) {
             listsContainer.innerHTML = `<p style="text-align:center; color: var(--text-secondary); margin-top: 40px; font-size: 14px;">Belum ada daftar belanja. Buat satu di atas!</p>`;
+            return;
         }
 
         appData.forEach(list => {
@@ -192,18 +212,18 @@ document.addEventListener('DOMContentLoaded', () => {
             card.innerHTML = `
                 <div class="list-card-header">
                     <div class="list-card-title-area">
-                        <span class="list-card-title">${list.name}</span>
-                        <span class="list-card-date"><i class="fa-regular fa-calendar-days"></i> ${formatDate(list.id)}</span>
+                        <span class="list-card-title">${escapeHTML(list.name)}</span>
+                        <span class="list-card-date">${ICONS.calendar} ${formatDate(list.id)}</span>
                     </div>
                 </div>
                 <div class="list-card-stats">
-                    <div class="stat-item"><i class="fa-solid fa-box"></i> ${completedItems}/${totalItems} Selesai</div>
-                    <div class="stat-item"><i class="fa-solid fa-wallet"></i> ${formatRupiah(totalBudget)}</div>
+                    <div class="stat-item">${ICONS.box} ${completedItems}/${totalItems} Selesai</div>
+                    <div class="stat-item">${ICONS.wallet} ${formatRupiah(totalBudget)}</div>
                 </div>
                 <div class="list-card-actions">
                     <button class="btn-open" onclick="openList('${list.id}')">Buka Daftar</button>
-                    <button class="btn-share-list" onclick="shareList('${list.id}')" aria-label="Bagikan"><i class="fa-brands fa-whatsapp"></i></button>
-                    <button class="btn-delete-list" onclick="deleteList('${list.id}')" aria-label="Hapus"><i class="fa-solid fa-trash-can"></i></button>
+                    <button class="btn-share-list" onclick="shareList('${list.id}')" aria-label="Bagikan">${ICONS.whatsapp}</button>
+                    <button class="btn-delete-list" onclick="deleteList('${list.id}')" aria-label="Hapus">${ICONS.trash}</button>
                 </div>
             `;
             listsContainer.appendChild(card);
@@ -220,7 +240,6 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
-    // FUNGSI INI HARUS BERADA DI RUANG LINGKUP GLOBAL UNTUK BISA DIPANGGIL DARI HTML ONCLICK
     window.deleteList = (id) => {
         if(confirm("Yakin ingin menghapus daftar ini secara permanen?")) {
             appData = appData.filter(list => list.id !== id);
@@ -233,7 +252,7 @@ document.addEventListener('DOMContentLoaded', () => {
     window.openList = (id) => {
         currentListId = id;
         const currentList = appData.find(l => l.id === id);
-        if (!currentList) return; // Proteksi tambahan
+        if (!currentList) return;
 
         currentListTitle.textContent = currentList.name;
         
@@ -251,12 +270,10 @@ document.addEventListener('DOMContentLoaded', () => {
         window.history.pushState({ view: 'detail_page' }, '');
     };
 
-    // PERBAIKAN UTAMA: Fungsi menutup Detail View & mencegah Blank Screen
     const closeDetailView = (isPopStateTriggered = false) => {
         currentListId = null;
         detailView.style.display = 'none';
         
-        // Kembalikan visibilitas berdasarkan tab terakhir yang aktif
         dashboardView.style.display = (currentActiveTab === 'dashboard') ? 'flex' : 'none';
         memoView.style.display = (currentActiveTab === 'memo') ? 'flex' : 'none';
         themeView.style.display = (currentActiveTab === 'theme') ? 'flex' : 'none';
@@ -264,20 +281,17 @@ document.addEventListener('DOMContentLoaded', () => {
         mainNavbar.style.display = 'flex';
         
         if (!isPopStateTriggered) {
-            window.history.back(); // Panggil fungsi mundur browser jika bukan dari tombol hardware back
+            window.history.back();
         }
         renderDashboard();
     };
 
     backBtn.addEventListener('click', () => closeDetailView(false));
 
-    // EVENT LISTENER: Tombol Back Hardwere Smartphone Ditekan
     window.addEventListener('popstate', (event) => {
         if (detailView.style.display === 'flex') {
-            // Jika sedang buka daftar barang, tutup daftar barang
             closeDetailView(true);
         } else {
-            // Memulihkan tab yang sesuai state, default kembali ke Dashboard
             if (event.state && event.state.tab) {
                 switchTab(event.state.tab, true);
             } else {
@@ -326,6 +340,15 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     // --- DETAIL LIST RENDER ENGINE ---
+    const getCategoryIcon = (category) => {
+        if (category === 'Sayuran & Buah') return ICONS.catSayur;
+        if (category === 'Daging & Ikan') return ICONS.catDaging;
+        if (category === 'Bumbu Dapur') return ICONS.catBumbu;
+        if (category === 'Minuman') return ICONS.catMinuman;
+        if (category === 'Kebersihan') return ICONS.catBersih;
+        return ICONS.catUmum;
+    };
+
     const renderDetailList = () => {
         const currentList = appData.find(l => l.id === currentListId);
         if(!currentList) return;
@@ -343,7 +366,6 @@ document.addEventListener('DOMContentLoaded', () => {
         totalPriceEl.textContent = formatRupiah(totalAnggaran);
         completedPriceEl.textContent = formatRupiah(totalDibeli);
 
-        // Map data dengan menyertakan indeks asli array agar aksi tidak salah sasaran saat ada filter pencarian
         const itemsWithIndex = currentList.items.map((item, index) => ({
             ...item,
             price: parseInt(item.price) || 0,
@@ -356,19 +378,17 @@ document.addEventListener('DOMContentLoaded', () => {
             item.text.toLowerCase().includes(filterQuery.toLowerCase())
         );
 
+        if (filteredItems.length === 0) {
+            shoppingList.innerHTML = `<p style="text-align:center; color: var(--text-secondary); margin-top: 32px; font-size: 13.5px;">${filterQuery ? 'Barang tidak ditemukan.' : 'Daftar masih kosong. Tambah barang di bawah!'}</p>`;
+            return;
+        }
+
         categories.forEach(category => {
             const catItems = filteredItems.filter(item => item.category === category);
             if (catItems.length > 0) {
                 const header = document.createElement('h3');
                 header.className = 'category-header';
-                let icon = '📦';
-                if(category === 'Sayuran & Buah') icon = '🥬';
-                if(category === 'Daging & Ikan') icon = '🥩';
-                if(category === 'Bumbu Dapur') icon = '🧂';
-                if(category === 'Minuman') icon = '🥤';
-                if(category === 'Kebersihan') icon = '🧼';
-
-                header.innerHTML = `${icon} ${category}`;
+                header.innerHTML = `${getCategoryIcon(category)} ${category}`;
                 shoppingList.appendChild(header);
 
                 catItems.forEach(item => {
@@ -378,32 +398,36 @@ document.addEventListener('DOMContentLoaded', () => {
 
                     li.innerHTML = `
                         <div class="item-left" onclick="toggleComplete(${item.originalIndex})">
-                            <div class="checkbox"><i class="fa-solid fa-check"></i></div>
+                            <div class="checkbox">${ICONS.check}</div>
                             <div class="item-info">
-                                <span class="item-text">${item.text}</span>
+                                <span class="item-text">${escapeHTML(item.text)}</span>
                                 ${displayPrice ? `<span class="item-price">${displayPrice}</span>` : ''}
                             </div>
                         </div>
                         <div class="item-right-controls">
-                            <div class="qty-container">
-                                <button class="qty-btn" onclick="changeQty(${item.originalIndex}, -1)">-</button>
-                                <span class="qty-val">${item.qty}</span>
-                                <button class="qty-btn" onclick="changeQty(${item.originalIndex}, 1)">+</button>
+                            <div class="item-qty-unit-group">
+                                <div class="qty-container">
+                                    <button class="qty-btn" onclick="changeQty(${item.originalIndex}, -1)" aria-label="Kurangi jumlah">${ICONS.minus}</button>
+                                    <span class="qty-val">${item.qty}</span>
+                                    <button class="qty-btn" onclick="changeQty(${item.originalIndex}, 1)" aria-label="Tambah jumlah">${ICONS.plus}</button>
+                                </div>
+                                <select class="unit-select" onchange="changeUnit(${item.originalIndex}, this.value)" aria-label="Satuan">
+                                    <option value="Pcs" ${item.unit === 'Pcs' ? 'selected' : ''}>Pcs</option>
+                                    <option value="Lusin" ${item.unit === 'Lusin' ? 'selected' : ''}>Lusin</option>
+                                    <option value="GT" ${item.unit === 'GT' ? 'selected' : ''}>GT</option>
+                                    <option value="Bks" ${item.unit === 'Bks' ? 'selected' : ''}>Bks</option>
+                                    <option value="Pak" ${item.unit === 'Pak' ? 'selected' : ''}>Pak</option>
+                                    <option value="Dus" ${item.unit === 'Dus' ? 'selected' : ''}>Dus</option>
+                                    <option value="Ktk" ${item.unit === 'Ktk' ? 'selected' : ''}>Ktk</option>
+                                    <option value="Set" ${item.unit === 'Set' ? 'selected' : ''}>Set</option>
+                                    <option value="Gros" ${item.unit === 'Gros' ? 'selected' : ''}>Gros</option>
+                                    <option value="G" ${item.unit === 'G' ? 'selected' : ''}>G</option>
+                                    <option value="Kg" ${item.unit === 'Kg' ? 'selected' : ''}>Kg</option>
+                                    <option value="Ons" ${item.unit === 'Ons' ? 'selected' : ''}>Ons</option>
+                                    <option value="Ltr" ${item.unit === 'Ltr' ? 'selected' : ''}>Ltr</option>
+                                </select>
                             </div>
-                            <select class="unit-select" onchange="changeUnit(${item.originalIndex}, this.value)">
-                                <option value="Pcs" ${item.unit === 'Pcs' ? 'selected' : ''}>Pcs</option>
-                                <option value="Bks" ${item.unit === 'Bks' ? 'selected' : ''}>Bks</option>
-                                <option value="Pak" ${item.unit === 'Pak' ? 'selected' : ''}>Pak</option>
-                                <option value="Dus" ${item.unit === 'Dus' ? 'selected' : ''}>Dus</option>
-                                <option value="Ktk" ${item.unit === 'Ktk' ? 'selected' : ''}>Ktk</option>
-                                <option value="Set" ${item.unit === 'Set' ? 'selected' : ''}>Set</option>
-                                <option value="Gros" ${item.unit === 'Gros' ? 'selected' : ''}>Gros</option>
-                                <option value="G" ${item.unit === 'G' ? 'selected' : ''}>G</option>
-                                <option value="Kg" ${item.unit === 'Kg' ? 'selected' : ''}>Kg</option>
-                                <option value="Ons" ${item.unit === 'Ons' ? 'selected' : ''}>Ons</option>
-                                <option value="Ltr" ${item.unit === 'Ltr' ? 'selected' : ''}>Ltr</option>
-                            </select>
-                            <button class="delete-btn" onclick="deleteItem(${item.originalIndex})"><i class="fa-solid fa-trash-can"></i></button>
+                            <button class="delete-btn" onclick="deleteItem(${item.originalIndex})" aria-label="Hapus barang">${ICONS.trash}</button>
                         </div>
                     `;
                     shoppingList.appendChild(li);
@@ -412,7 +436,6 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     };
 
-    // FUNGSI-FUNGSI GLOBAL UNTUK ONCLICK DI HTML
     window.changeQty = (index, change) => {
         const currentList = appData.find(l => l.id === currentListId);
         if(!currentList || !currentList.items[index]) return;
@@ -472,7 +495,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const openBottomSheet = () => {
         sheetOverlay.classList.add('show');
         bottomSheet.classList.add('show');
-        bottomSheet.style.height = "55vh"; 
+        bottomSheet.style.height = "60vh"; 
     };
 
     const closeBottomSheet = () => {
@@ -497,7 +520,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!isDragging) return;
         const deltaY = e.touches[0].pageY - startY;
         const newHeight = startHeight - deltaY;
-        const maxHeight = window.innerHeight * 0.70;
+        const maxHeight = window.innerHeight * 0.78;
 
         if (newHeight <= maxHeight) {
             bottomSheet.style.height = `${newHeight}px`;
@@ -512,10 +535,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (currentHeight < halfScreen) {
             closeBottomSheet(); 
-        } else if (currentHeight > window.innerHeight * 0.55) {
-            bottomSheet.style.height = "70vh"; 
+        } else if (currentHeight > window.innerHeight * 0.60) {
+            bottomSheet.style.height = "75vh"; 
         } else {
-            bottomSheet.style.height = "55vh"; 
+            bottomSheet.style.height = "60vh"; 
         }
     });
 
@@ -553,6 +576,43 @@ document.addEventListener('DOMContentLoaded', () => {
     optShare.addEventListener('click', () => {
         closeBottomSheet();
         shareList(currentListId);
+    });
+
+    // FITUR BARU: Edit nama item yang dicentang
+    optEditCheckedName.addEventListener('click', () => {
+        closeBottomSheet();
+        const currentList = appData.find(l => l.id === currentListId);
+        if (!currentList) return;
+
+        const checkedItems = currentList.items.filter(item => item.completed);
+        if (checkedItems.length === 0) {
+            alert("Tidak ada item yang dicentang di daftar ini.");
+            return;
+        }
+
+        let isUpdated = false;
+        if (checkedItems.length === 1) {
+            const newName = prompt("Edit nama barang:", checkedItems[0].text);
+            if (newName !== null && newName.trim() !== "") {
+                checkedItems[0].text = newName.trim();
+                saveToHistory(checkedItems[0].text);
+                isUpdated = true;
+            }
+        } else {
+            checkedItems.forEach((item, idx) => {
+                const newName = prompt(`(${idx + 1}/${checkedItems.length}) Edit nama untuk "${item.text}" (klik Batal untuk melewati):`, item.text);
+                if (newName !== null && newName.trim() !== "") {
+                    item.text = newName.trim();
+                    saveToHistory(item.text);
+                    isUpdated = true;
+                }
+            });
+        }
+
+        if (isUpdated) {
+            saveAppData();
+            renderDetailList();
+        }
     });
 
     optEditCheckedPrice.addEventListener('click', () => {
@@ -660,3 +720,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
     renderDashboard();
 });
+
+if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch((error) => console.log('ServiceWorker gagal:', error));
+    });
+}

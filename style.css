@@ -146,7 +146,7 @@ body {
 #create-list-btn:active { opacity: 0.85; transform: scale(0.97); }
 
 .dashboard-main {
-    padding: 16px;
+    padding: 16px 16px 68px 16px;
     overflow-y: auto;
     flex: 1;
     display: flex;
@@ -1289,38 +1289,36 @@ body {
     color: #fff;
 }
 
-/* --- TOMBOL INSTALL PWA --- */
-.header-top-row {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 10px;
-}
-
+/* --- TOMBOL INSTALL PWA (FLOATING DI ATAS MEMO) --- */
 .install-app-btn {
-    background-color: var(--btn-active);
+    position: absolute;
+    left: 50%;
+    bottom: calc(78px + env(safe-area-inset-bottom));
+    transform: translateX(-50%);
+    z-index: 16;
+    background-color: var(--surface-color);
     color: var(--primary-color);
     border: 1.5px solid var(--primary-color);
     border-radius: 999px;
-    padding: 7px 12px;
-    font-size: 12px;
+    padding: 9px 16px;
+    font-size: 12.5px;
     font-weight: 600;
     cursor: pointer;
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    flex-shrink: 0;
-    margin-top: 2px;
+    gap: 7px;
+    white-space: nowrap;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
     transition: transform 0.15s, background-color 0.2s, color 0.2s;
 }
 .install-app-btn .icon-svg {
-    width: 15px;
-    height: 15px;
+    width: 16px;
+    height: 16px;
 }
 .install-app-btn:active {
     background-color: var(--primary-color);
     color: #fff;
-    transform: scale(0.95);
+    transform: translateX(-50%) scale(0.95);
 }
 
 /* --- BOTTOM TOAST NOTIFICATION --- */

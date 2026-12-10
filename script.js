@@ -994,8 +994,6 @@ document.addEventListener('DOMContentLoaded', () => {
         micBtn.style.display = 'none'; 
     }
 
-    renderDashboard();
-
     // --- ENGINES: KALKULATOR HARGA JUAL ECERAN ---
     const saveRetailSettings = () => {
         localStorage.setItem('grocify_retail_settings', JSON.stringify(retailSettings));
@@ -1269,4 +1267,6 @@ document.addEventListener('DOMContentLoaded', () => {
                 .catch((err) => console.log('ServiceWorker gagal terdaftar:', err));
         });
     }
+
+    renderDashboard();
 });

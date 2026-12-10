@@ -175,6 +175,61 @@
             </div>
         </div>
 
+        <!-- VIEW: KALKULATOR HARGA JUAL ECERAN -->
+        <div id="retail-view" class="view-section" style="display: none; z-index: 30;">
+            <header class="detail-header-compact">
+                <div class="header-top detail-top">
+                    <button id="retail-back-btn" class="back-btn" aria-label="Kembali">
+                        <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+                        <span>Kembali</span>
+                    </button>
+                    <div class="retail-title-wrap">
+                        <h1>Harga Eceran</h1>
+                        <span id="retail-list-subtitle" class="retail-subtitle">Nama Daftar</span>
+                    </div>
+                </div>
+
+                <!-- Panel Kontrol Margin & Kelipatan -->
+                <div class="retail-controls">
+                    <div class="retail-control-group">
+                        <label for="retail-profit-input">Target Untung</label>
+                        <div class="profit-input-box">
+                            <input type="number" id="retail-profit-input" value="20" min="0" max="500" inputmode="decimal">
+                            <span>%</span>
+                        </div>
+                    </div>
+                    <div class="retail-control-group flex-grow">
+                        <label>Pembulatan Kelipatan</label>
+                        <div class="round-pills">
+                            <button type="button" class="round-pill" data-round="100">100</button>
+                            <button type="button" class="round-pill active" data-round="500">500</button>
+                            <button type="button" class="round-pill" data-round="1000">1.000</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Ringkasan Total -->
+                <div class="retail-summary-grid">
+                    <div class="retail-stat-box">
+                        <span class="summary-label">Total Barang</span>
+                        <span id="retail-total-items" class="retail-stat-val">0 Item</span>
+                    </div>
+                    <div class="retail-stat-box">
+                        <span class="summary-label">Total Modal</span>
+                        <span id="retail-total-modal" class="retail-stat-val">Rp 0</span>
+                    </div>
+                    <div class="retail-stat-box accent">
+                        <span class="summary-label">Est. Untung</span>
+                        <span id="retail-est-profit" class="retail-stat-val">Rp 0</span>
+                    </div>
+                </div>
+            </header>
+
+            <main class="retail-main">
+                <ul id="retail-list"></ul>
+            </main>
+        </div>
+
         <!-- BOTTOM NAVBAR -->
         <nav id="main-navbar" class="main-navbar">
             <button class="nav-item active" data-tab="dashboard">

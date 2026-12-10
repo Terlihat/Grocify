@@ -65,6 +65,24 @@ document.addEventListener('DOMContentLoaded', () => {
     const optCheckAll = document.getElementById('opt-check-all');
     const optDeleteAll = document.getElementById('opt-delete-all');
 
+    // Retail Calculator Elements
+    const retailView = document.getElementById('retail-view');
+    const retailTriggerBtn = document.getElementById('retail-trigger-btn');
+    const optRetailCalc = document.getElementById('opt-retail-calc');
+    const retailBackBtn = document.getElementById('retail-back-btn');
+    const retailListSubtitle = document.getElementById('retail-list-subtitle');
+    const retailProfitInput = document.getElementById('retail-profit-input');
+    const roundPills = document.querySelectorAll('.round-pill');
+    const retailTotalItemsEl = document.getElementById('retail-total-items');
+    const retailTotalModalEl = document.getElementById('retail-total-modal');
+    const retailEstProfitEl = document.getElementById('retail-est-profit');
+    const retailListEl = document.getElementById('retail-list');
+
+    let retailSettings = JSON.parse(localStorage.getItem('grocify_retail_settings')) || {
+        profitPercent: 20,
+        roundStep: 500
+    };
+
     // Search Bar Elements
     const searchBarContainer = document.getElementById('search-bar-container');
     const searchItemsInput = document.getElementById('search-items-input');
@@ -460,7 +478,9 @@ document.addEventListener('DOMContentLoaded', () => {
     backBtn.addEventListener('click', () => closeDetailView(false));
 
     window.addEventListener('popstate', (event) => {
-        if (detailView.style.display === 'flex') {
+        if (retailView.style.display === 'flex') {
+            closeRetailView();
+        } else if (detailView.style.display === 'flex') {
             closeDetailView(true);
         } else {
             if (event.state && event.state.tab) {
@@ -975,4 +995,180 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     renderDashboard();
+
+    // --- ENGINES: KALKULATOR HARGA JUAL ECERAN ---
+    const saveRetailSettings = () => {
+        localStorage.setItem('grocify_retail_settings', JSON.stringify(retailSettings));
+    };
+
+    const syncRetailControlsUI = () => {
+        retailProfitInput.value = retailSettings.profitPercent;
+        roundPills.forEach(pill => {
+            pill.classList.toggle('active', parseInt(pill.dataset.round) === retailSettings.roundStep);
+        });
+    };
+
+    const openRetailView = () => {
+        const currentList = appData.find(l => l.id === currentListId);
+        if (!currentList) return;
+
+        retailListSubtitle.textContent = currentList.name;
+        syncRetailControlsUI();
+        renderRetailView();
+
+        retailView.style.display = 'flex';
+        window.history.pushState({ view: 'retail_page' }, '');
+    };
+
+    const closeRetailView = () => {
+        retailView.style.display = 'none';
+        renderDetailList(); // Sinkronkan jika ada harga yang baru diisi dari halaman eceran
+    };
+
+    const renderRetailView = () => {
+        const currentList = appData.find(l => l.id === currentListId);
+        if (!currentList) return;
+
+        const profitPct = Math.max(0, parseFloat(retailSettings.profitPercent) || 0);
+        const roundStep = parseInt(retailSettings.roundStep) || 500;
+
+        let totalModalAll = 0;
+        let totalProfitAll = 0;
+        let totalUnitQty = 0;
+
+        retailListEl.innerHTML = '';
+
+        if (currentList.items.length === 0) {
+            retailTotalItemsEl.textContent = '0 Item';
+            retailTotalModalEl.textContent = 'Rp 0';
+            retailEstProfitEl.textContent = 'Rp 0';
+            retailListEl.innerHTML = `<p style="text-align:center; color: var(--text-secondary); margin-top: 40px; font-size: 13.5px;">Belum ada barang di daftar ini.</p>`;
+            return;
+        }
+
+        currentList.items.forEach((item, index) => {
+            const buyPrice = parseInt(item.price) || 0;
+            const qty = parseInt(item.qty) || 1;
+            const packSize = Math.max(1, parseInt(item.packSize) || 1);
+            const unitLabel = item.unit || 'Pcs';
+
+            totalUnitQty += qty;
+
+            const li = document.createElement('li');
+            li.className = 'retail-card';
+
+            if (buyPrice <= 0) {
+                li.innerHTML = `
+                    <div class="retail-card-top">
+                        <span class="retail-item-name">${escapeHTML(item.text)}</span>
+                        <span class="retail-qty-badge">${qty} ${escapeHTML(unitLabel)}</span>
+                    </div>
+                    <div class="retail-card-bottom">
+                        <div class="retail-no-price">
+                            <span>Harga beli belum diisi</span>
+                            <button class="btn-set-price" onclick="quickSetRetailPrice(${index})">Isi Harga</button>
+                        </div>
+                    </div>
+                `;
+            } else {
+                const modalItemTotal = buyPrice * qty;
+                const modalPerEcer = buyPrice / packSize;
+                const rawSellPrice = Number((modalPerEcer * (1 + profitPct / 100)).toFixed(2));
+                const retailPrice = Math.ceil(rawSellPrice / roundStep) * roundStep;
+                const profitPerEcer = retailPrice - modalPerEcer;
+                const totalItemProfit = (retailPrice * qty * packSize) - modalItemTotal;
+
+                totalModalAll += modalItemTotal;
+                totalProfitAll += totalItemProfit;
+
+                const ecerUnitLabel = packSize > 1 ? '/ecer' : `/${escapeHTML(unitLabel)}`;
+
+                li.innerHTML = `
+                    <div class="retail-card-top">
+                        <span class="retail-item-name">${escapeHTML(item.text)}</span>
+                        <span class="retail-qty-badge">${qty} ${escapeHTML(unitLabel)}</span>
+                    </div>
+                    <div class="retail-card-bottom">
+                        <div class="retail-cost-info">
+                            <span class="retail-cost-line">Modal: <strong>${formatRupiah(buyPrice)}</strong>/${escapeHTML(unitLabel)}</span>
+                            ${packSize > 1 ? `<span class="retail-cost-line">Modal ecer: <strong>${formatRupiah(Math.round(modalPerEcer))}</strong></span>` : ''}
+                            <button type="button" class="pack-size-btn" onclick="editItemPackSize(${index})">
+                                ${ICONS.edit} Isi: ${packSize}
+                            </button>
+                        </div>
+                        <div class="retail-price-box">
+                            <span class="retail-price-label">Harga Eceran</span>
+                            <span class="retail-price-value">${formatRupiah(retailPrice)}</span>
+                            <span class="retail-profit-sub">+${formatRupiah(Math.round(profitPerEcer))}${ecerUnitLabel}</span>
+                        </div>
+                    </div>
+                `;
+            }
+
+            retailListEl.appendChild(li);
+        });
+
+        retailTotalItemsEl.textContent = `${currentList.items.length} Jenis (${totalUnitQty})`;
+        retailTotalModalEl.textContent = formatRupiah(totalModalAll);
+        retailEstProfitEl.textContent = '+' + formatRupiah(Math.round(totalProfitAll));
+    };
+
+    window.editItemPackSize = async (index) => {
+        const currentList = appData.find(l => l.id === currentListId);
+        if (!currentList || !currentList.items[index]) return;
+
+        const item = currentList.items[index];
+        const currentPack = parseInt(item.packSize) || 1;
+        const inputVal = await showPrompt(
+            'Jumlah Isi per Satuan',
+            `1 ${item.unit || 'Pcs'} "${item.text}" berisi berapa eceran? (Contoh: 12 untuk Lusin, 40 untuk Dus):`,
+            { inputType: 'number', defaultValue: currentPack, placeholder: 'Contoh: 12' }
+        );
+
+        if (inputVal !== null) {
+            item.packSize = Math.max(1, parseInt(inputVal) || 1);
+            saveAppData();
+            renderRetailView();
+        }
+    };
+
+    window.quickSetRetailPrice = async (index) => {
+        const currentList = appData.find(l => l.id === currentListId);
+        if (!currentList || !currentList.items[index]) return;
+
+        const item = currentList.items[index];
+        const inputVal = await showPrompt(
+            'Isi Harga Beli',
+            `Masukkan harga modal per ${item.unit || 'Pcs'} untuk "${item.text}":`,
+            { inputType: 'number', placeholder: 'Contoh: 25000' }
+        );
+
+        if (inputVal !== null) {
+            item.price = Math.max(0, parseInt(inputVal) || 0);
+            saveAppData();
+            renderRetailView();
+        }
+    };
+
+    retailTriggerBtn.addEventListener('click', openRetailView);
+    optRetailCalc.addEventListener('click', () => {
+        closeBottomSheet();
+        openRetailView();
+    });
+    retailBackBtn.addEventListener('click', () => window.history.back());
+
+    retailProfitInput.addEventListener('input', (e) => {
+        retailSettings.profitPercent = e.target.value;
+        saveRetailSettings();
+        renderRetailView();
+    });
+
+    roundPills.forEach(pill => {
+        pill.addEventListener('click', () => {
+            retailSettings.roundStep = parseInt(pill.dataset.round);
+            saveRetailSettings();
+            syncRetailControlsUI();
+            renderRetailView();
+        });
+    });
 });

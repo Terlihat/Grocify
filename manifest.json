@@ -1,0 +1,26 @@
+{
+  "id": "./",
+  "name": "Smart Grocify",
+  "short_name": "Smart Grocify",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#121212",
+  "theme_color": "#1e1e1e",
+  "description": "Aplikasi catatan belanja cerdas, kalkulator eceran, dan akses offline.",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

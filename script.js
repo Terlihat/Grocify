@@ -1171,4 +1171,102 @@ document.addEventListener('DOMContentLoaded', () => {
             renderRetailView();
         });
     });
+
+    // --- ENGINES: BOTTOM TOAST NOTIFICATION ---
+    const appToast = document.getElementById('app-toast');
+    const appToastText = document.getElementById('app-toast-text');
+    let toastTimer = null;
+
+    const showToast = (message, duration = 3800) => {
+        if (!appToast || !appToastText) return;
+        appToastText.textContent = message;
+        appToast.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+            appToast.classList.remove('show');
+        }, duration);
+    };
+
+    // Tampilkan notifikasi dari bawah jika aplikasi baru saja selesai auto-update
+    if (sessionStorage.getItem('grocify_just_updated') === '1') {
+        sessionStorage.removeItem('grocify_just_updated');
+        setTimeout(() => {
+            showToast('Aplikasi telah diperbarui ke versi terbaru!');
+        }, 350);
+    }
+
+    // --- ENGINES: PWA INSTALL BUTTON ---
+    const installAppBtn = document.getElementById('install-app-btn');
+    let deferredInstallPrompt = null;
+
+    const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+    const isIOS = /iphone|ipad|ipod/i.test(window.navigator.userAgent);
+
+    if (installAppBtn && !isStandalone) {
+        // Android / Chrome / Edge: munculkan tombol saat browser siap memasang PWA
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredInstallPrompt = e;
+            installAppBtn.style.display = 'inline-flex';
+        });
+
+        // iOS Safari: tampilkan tombol untuk memberi panduan singkat pasang ke Home Screen
+        if (isIOS) {
+            installAppBtn.style.display = 'inline-flex';
+        }
+
+        installAppBtn.addEventListener('click', async () => {
+            if (deferredInstallPrompt) {
+                deferredInstallPrompt.prompt();
+                const { outcome } = await deferredInstallPrompt.userChoice;
+                deferredInstallPrompt = null;
+                if (outcome === 'accepted') {
+                    installAppBtn.style.display = 'none';
+                }
+            } else if (isIOS) {
+                await showAlert(
+                    'Install di iPhone / iPad',
+                    'Ketuk ikon Bagikan (Share) di bilah bawah Safari, lalu pilih "Tambah ke Layar Utama" (Add to Home Screen).'
+                );
+            }
+        });
+
+        window.addEventListener('appinstalled', () => {
+            deferredInstallPrompt = null;
+            installAppBtn.style.display = 'none';
+            showToast('Smart Grocify berhasil dipasang di perangkat Anda!');
+        });
+    }
+
+    // --- ENGINES: PWA SERVICE WORKER & AUTO-UPDATE ---
+    if ('serviceWorker' in navigator) {
+        let hadController = Boolean(navigator.serviceWorker.controller);
+        let isRefreshing = false;
+
+        // Saat versi baru aktif, terapkan otomatis tanpa perlu refresh manual
+        navigator.serviceWorker.addEventListener('controllerchange', () => {
+            if (!hadController || isRefreshing) return;
+            isRefreshing = true;
+            sessionStorage.setItem('grocify_just_updated', '1');
+            window.location.reload();
+        });
+
+        window.addEventListener('load', () => {
+            navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
+                .then((registration) => {
+                    // Cek pembaruan otomatis saat pengguna kembali membuka aplikasi
+                    document.addEventListener('visibilitychange', () => {
+                        if (document.visibilityState === 'visible') {
+                            registration.update().catch(() => {});
+                        }
+                    });
+
+                    // Cek pembaruan berkala di latar belakang setiap 15 menit jika aplikasi terus terbuka
+                    setInterval(() => {
+                        registration.update().catch(() => {});
+                    }, 15 * 60 * 1000);
+                })
+                .catch((err) => console.log('ServiceWorker gagal terdaftar:', err));
+        });
+    }
 });

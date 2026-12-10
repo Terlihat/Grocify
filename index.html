@@ -117,9 +117,14 @@
                         <span>Kembali</span>
                     </button>
                     <h1 id="current-list-title">Nama Daftar</h1>
-                    <button id="menu-trigger-btn" class="menu-trigger-btn" aria-label="Menu Opsi">
-                        <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/><circle cx="12" cy="19" r="1.2" fill="currentColor"/></svg>
-                    </button>
+                    <div class="detail-header-actions">
+                        <button id="retail-trigger-btn" class="header-icon-btn" aria-label="Hitung Harga Eceran" title="Hitung Harga Eceran">
+                            <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2H2v10l9.29 9.29c.94.94 2.48.94 3.42 0l6.58-6.58c.94-.94.94-2.48 0-3.42L12 2Z"/><path d="M7 7h.01"/></svg>
+                        </button>
+                        <button id="menu-trigger-btn" class="menu-trigger-btn" aria-label="Menu Opsi">
+                            <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/><circle cx="12" cy="19" r="1.2" fill="currentColor"/></svg>
+                        </button>
+                    </div>
                 </div>
                 
                 <div id="search-bar-container" class="search-bar-container" style="display: none;">
@@ -253,6 +258,10 @@
                 <div class="sheet-drag-handle"></div>
             </div>
             <div class="sheet-body">
+                <button class="sheet-item" id="opt-retail-calc">
+                    <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2H2v10l9.29 9.29c.94.94 2.48.94 3.42 0l6.58-6.58c.94-.94.94-2.48 0-3.42L12 2Z"/><path d="M7 7h.01"/></svg>
+                    Hitung harga jual eceran
+                </button>
                 <button class="sheet-item" id="opt-search">
                     <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
                     Cari di dalam daftar

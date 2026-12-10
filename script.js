@@ -282,10 +282,21 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const formatDate = (timestamp) => {
         const d = new Date(parseInt(timestamp));
-        const day = String(d.getDate()).padStart(2, '0');
-        const month = String(d.getMonth() + 1).padStart(2, '0');
-        const year = String(d.getFullYear()).slice(-2);
-        return `${day}-${month}-${year}`;
+        const days = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+        const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+
+        const dayName = days[d.getDay()];
+        const day = d.getDate();
+        const monthName = months[d.getMonth()];
+        const year = d.getFullYear();
+
+        let hours = d.getHours();
+        const minutes = String(d.getMinutes()).padStart(2, '0');
+        const ampm = hours >= 12 ? 'PM' : 'AM';
+        hours = hours % 12 || 12;
+        const hoursStr = String(hours).padStart(2, '0');
+
+        return `${dayName} ${day} ${monthName} ${year}, ${hoursStr}:${minutes} ${ampm}`;
     };
 
     const escapeHTML = (str) => {

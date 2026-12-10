@@ -1,5 +1,5 @@
 document.addEventListener('DOMContentLoaded', () => {
-    // --- SVG ICONS LIBRARY (Inline & Offline Ready) ---
+    // --- SVG ICONS LIBRARY ---
     const ICONS = {
         calendar: `<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg>`,
         box: `<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>`,
@@ -67,6 +67,108 @@ document.addEventListener('DOMContentLoaded', () => {
     const searchBarContainer = document.getElementById('search-bar-container');
     const searchItemsInput = document.getElementById('search-items-input');
     const closeSearchBtn = document.getElementById('close-search-btn');
+
+    // Custom Modal Elements
+    const modalOverlay = document.getElementById('custom-modal-overlay');
+    const modalTitle = document.getElementById('modal-title');
+    const modalMessage = document.getElementById('modal-message');
+    const modalInput = document.getElementById('modal-input');
+    const modalCancelBtn = document.getElementById('modal-cancel-btn');
+    const modalConfirmBtn = document.getElementById('modal-confirm-btn');
+
+    // --- CUSTOM MODAL ENGINE ---
+    const openCustomModal = ({
+        title = 'Informasi',
+        message = '',
+        type = 'alert', // 'alert' | 'confirm' | 'prompt'
+        defaultValue = '',
+        placeholder = '',
+        inputType = 'text',
+        confirmText = 'OK',
+        cancelText = 'Batal',
+        isDanger = false
+    }) => {
+        return new Promise((resolve) => {
+            modalTitle.textContent = title;
+            modalMessage.textContent = message;
+            modalMessage.style.display = message ? 'block' : 'none';
+
+            modalConfirmBtn.textContent = confirmText;
+            modalConfirmBtn.classList.toggle('danger', isDanger);
+            modalCancelBtn.textContent = cancelText;
+            modalCancelBtn.style.display = (type === 'alert') ? 'none' : 'inline-flex';
+
+            if (type === 'prompt') {
+                modalInput.style.display = 'block';
+                modalInput.type = inputType;
+                modalInput.inputMode = (inputType === 'number') ? 'numeric' : 'text';
+                modalInput.placeholder = placeholder;
+                modalInput.value = defaultValue;
+            } else {
+                modalInput.style.display = 'none';
+                modalInput.value = '';
+            }
+
+            modalOverlay.classList.add('show');
+
+            if (type === 'prompt') {
+                setTimeout(() => {
+                    modalInput.focus();
+                    if (defaultValue) modalInput.select();
+                }, 60);
+            }
+
+            const finish = (result) => {
+                modalOverlay.classList.remove('show');
+                modalConfirmBtn.removeEventListener('click', onConfirm);
+                modalCancelBtn.removeEventListener('click', onCancel);
+                modalOverlay.removeEventListener('click', onOverlayClick);
+                modalInput.removeEventListener('keydown', onKeyDown);
+                resolve(result);
+            };
+
+            const onConfirm = () => {
+                if (type === 'prompt') finish(modalInput.value);
+                else finish(true);
+            };
+
+            const onCancel = () => {
+                if (type === 'prompt') finish(null);
+                else finish(false);
+            };
+
+            const onOverlayClick = (e) => {
+                if (e.target === modalOverlay) {
+                    if (type === 'alert') onConfirm();
+                    else onCancel();
+                }
+            };
+
+            const onKeyDown = (e) => {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    onConfirm();
+                }
+            };
+
+            modalConfirmBtn.addEventListener('click', onConfirm);
+            modalCancelBtn.addEventListener('click', onCancel);
+            modalOverlay.addEventListener('click', onOverlayClick);
+            modalInput.addEventListener('keydown', onKeyDown);
+        });
+    };
+
+    const showAlert = (title, message) => {
+        return openCustomModal({ title, message, type: 'alert', confirmText: 'Mengerti' });
+    };
+
+    const showConfirm = (title, message, confirmText = 'Ya', isDanger = false) => {
+        return openCustomModal({ title, message, type: 'confirm', confirmText, isDanger });
+    };
+
+    const showPrompt = (title, message, options = {}) => {
+        return openCustomModal({ title, message, type: 'prompt', confirmText: 'Simpan', ...options });
+    };
 
     const categories = ["Umum", "Sayuran & Buah", "Daging & Ikan", "Bumbu Dapur", "Minuman", "Kebersihan"];
 
@@ -240,8 +342,14 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
-    window.deleteList = (id) => {
-        if(confirm("Yakin ingin menghapus daftar ini secara permanen?")) {
+    window.deleteList = async (id) => {
+        const confirmed = await showConfirm(
+            'Hapus Daftar Belanja?',
+            'Daftar ini beserta seluruh barang di dalamnya akan dihapus secara permanen.',
+            'Hapus',
+            true
+        );
+        if (confirmed) {
             appData = appData.filter(list => list.id !== id);
             saveAppData();
             renderDashboard();
@@ -301,10 +409,10 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     // --- SHARE LOGIC VIA WA ---
-    window.shareList = (id) => {
+    window.shareList = async (id) => {
         const listToShare = appData.find(l => l.id === id);
         if (!listToShare || listToShare.items.length === 0) { 
-            alert('Daftar belanja masih kosong!'); 
+            await showAlert('Daftar Kosong', 'Tambahkan minimal satu barang sebelum membagikan daftar ini.');
             return; 
         }
 
@@ -418,7 +526,7 @@ document.addEventListener('DOMContentLoaded', () => {
                                     <option value="Bks" ${item.unit === 'Bks' ? 'selected' : ''}>Bks</option>
                                     <option value="Pak" ${item.unit === 'Pak' ? 'selected' : ''}>Pak</option>
                                     <option value="Dus" ${item.unit === 'Dus' ? 'selected' : ''}>Dus</option>
-                                    <option value="Ktk" ${item.unit === 'Ktk' ? 'selected' : ''}>Ktk</option>
+                                    <option value="Kotak" ${item.unit === 'Kotak' ? 'selected' : ''}>Kotak</option>
                                     <option value="Set" ${item.unit === 'Set' ? 'selected' : ''}>Set</option>
                                     <option value="Gros" ${item.unit === 'Gros' ? 'selected' : ''}>Gros</option>
                                     <option value="G" ${item.unit === 'G' ? 'selected' : ''}>G</option>
@@ -561,12 +669,17 @@ document.addEventListener('DOMContentLoaded', () => {
         renderDetailList();
     });
 
-    optRename.addEventListener('click', () => {
+    optRename.addEventListener('click', async () => {
         closeBottomSheet();
         const currentList = appData.find(l => l.id === currentListId);
         if(!currentList) return;
-        const newName = prompt("Masukkan nama baru untuk daftar ini:", currentList.name);
-        if (newName && newName.trim() !== "") {
+
+        const newName = await showPrompt(
+            'Ganti Nama Daftar',
+            'Masukkan nama baru untuk daftar belanja ini:',
+            { defaultValue: currentList.name, placeholder: 'Nama daftar...' }
+        );
+        if (newName !== null && newName.trim() !== "") {
             currentList.name = newName.trim();
             currentListTitle.textContent = currentList.name;
             saveAppData();
@@ -578,35 +691,46 @@ document.addEventListener('DOMContentLoaded', () => {
         shareList(currentListId);
     });
 
-    // FITUR BARU: Edit nama item yang dicentang
-    optEditCheckedName.addEventListener('click', () => {
+    optEditCheckedName.addEventListener('click', async () => {
         closeBottomSheet();
         const currentList = appData.find(l => l.id === currentListId);
         if (!currentList) return;
 
         const checkedItems = currentList.items.filter(item => item.completed);
         if (checkedItems.length === 0) {
-            alert("Tidak ada item yang dicentang di daftar ini.");
+            await showAlert('Belum Ada Item Dicentang', 'Centang minimal satu barang terlebih dahulu untuk mengedit namanya.');
             return;
         }
 
         let isUpdated = false;
         if (checkedItems.length === 1) {
-            const newName = prompt("Edit nama barang:", checkedItems[0].text);
+            const newName = await showPrompt(
+                'Edit Nama Barang',
+                'Ubah nama item yang dicentang:',
+                { defaultValue: checkedItems[0].text, placeholder: 'Nama barang...' }
+            );
             if (newName !== null && newName.trim() !== "") {
                 checkedItems[0].text = newName.trim();
                 saveToHistory(checkedItems[0].text);
                 isUpdated = true;
             }
         } else {
-            checkedItems.forEach((item, idx) => {
-                const newName = prompt(`(${idx + 1}/${checkedItems.length}) Edit nama untuk "${item.text}" (klik Batal untuk melewati):`, item.text);
+            for (let i = 0; i < checkedItems.length; i++) {
+                const item = checkedItems[i];
+                const newName = await showPrompt(
+                    `Edit Nama (${i + 1}/${checkedItems.length})`,
+                    `Ubah nama untuk "${item.text}":`,
+                    { defaultValue: item.text, placeholder: 'Nama barang...', cancelText: 'Lewati' }
+                );
                 if (newName !== null && newName.trim() !== "") {
                     item.text = newName.trim();
                     saveToHistory(item.text);
                     isUpdated = true;
                 }
-            });
+                if (i < checkedItems.length - 1) {
+                    await new Promise(r => setTimeout(r, 120));
+                }
+            }
         }
 
         if (isUpdated) {
@@ -615,18 +739,22 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
-    optEditCheckedPrice.addEventListener('click', () => {
+    optEditCheckedPrice.addEventListener('click', async () => {
         closeBottomSheet();
         const currentList = appData.find(l => l.id === currentListId);
         if (!currentList) return;
         
         const checkedItems = currentList.items.filter(item => item.completed);
         if (checkedItems.length === 0) {
-            alert("Tidak ada item yang dicentang di daftar ini.");
+            await showAlert('Belum Ada Item Dicentang', 'Centang minimal satu barang terlebih dahulu untuk mengedit harganya.');
             return;
         }
 
-        const inputPrice = prompt(`Masukkan harga baru untuk ${checkedItems.length} item yang dicentang:`);
+        const inputPrice = await showPrompt(
+            'Edit Harga Barang',
+            `Masukkan harga satuan baru (Rp) untuk ${checkedItems.length} item yang dicentang:`,
+            { inputType: 'number', placeholder: 'Contoh: 15000' }
+        );
         if (inputPrice !== null) {
             const newPrice = parseInt(inputPrice) || 0;
             currentList.items.forEach(item => {
@@ -657,11 +785,18 @@ document.addEventListener('DOMContentLoaded', () => {
         renderDetailList();
     });
 
-    optDeleteAll.addEventListener('click', () => {
+    optDeleteAll.addEventListener('click', async () => {
         closeBottomSheet();
-        if(confirm("Apakah Anda yakin ingin menghapus seluruh barang di daftar ini?")) {
-            const currentList = appData.find(l => l.id === currentListId);
-            if(!currentList) return;
+        const currentList = appData.find(l => l.id === currentListId);
+        if (!currentList) return;
+
+        const confirmed = await showConfirm(
+            'Hapus Semua Item?',
+            'Seluruh barang di dalam daftar ini akan dihapus dan tidak dapat dikembalikan.',
+            'Hapus Semua',
+            true
+        );
+        if (confirmed) {
             currentList.items = [];
             saveAppData();
             renderDetailList();
@@ -720,9 +855,3 @@ document.addEventListener('DOMContentLoaded', () => {
 
     renderDashboard();
 });
-
-if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js').catch((error) => console.log('ServiceWorker gagal:', error));
-    });
-}

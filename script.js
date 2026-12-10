@@ -591,12 +591,23 @@ document.addEventListener('DOMContentLoaded', () => {
         renderDetailList();
     };
 
-    window.deleteItem = (index) => {
+    window.deleteItem = async (index) => {
         const currentList = appData.find(l => l.id === currentListId);
-        if(!currentList || !currentList.items[index]) return;
-        currentList.items.splice(index, 1);
-        saveAppData();
-        renderDetailList();
+        if (!currentList || !currentList.items[index]) return;
+
+        const itemName = currentList.items[index].text;
+        const confirmed = await showConfirm(
+            'Hapus Barang?',
+            `Yakin ingin menghapus "${itemName}" dari daftar ini?`,
+            'Hapus',
+            true
+        );
+
+        if (confirmed) {
+            currentList.items.splice(index, 1);
+            saveAppData();
+            renderDetailList();
+        }
     };
 
     // --- LOGIKA BOTTOM SHEET MENU ---

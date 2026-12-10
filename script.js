@@ -1,6 +1,8 @@
 document.addEventListener('DOMContentLoaded', () => {
     // --- SVG ICONS LIBRARY ---
     const ICONS = {
+        edit: `<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>`,
+        note: `<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M13 8H7"/><path d="M17 12H7"/></svg>`,
         calendar: `<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg>`,
         box: `<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>`,
         wallet: `<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg>`,
@@ -72,7 +74,12 @@ document.addEventListener('DOMContentLoaded', () => {
     const modalOverlay = document.getElementById('custom-modal-overlay');
     const modalTitle = document.getElementById('modal-title');
     const modalMessage = document.getElementById('modal-message');
+    const modalField1 = document.getElementById('modal-field-1');
+    const modalLabel1 = document.getElementById('modal-label-1');
     const modalInput = document.getElementById('modal-input');
+    const modalField2 = document.getElementById('modal-field-2');
+    const modalLabel2 = document.getElementById('modal-label-2');
+    const modalInputSecondary = document.getElementById('modal-input-secondary');
     const modalCancelBtn = document.getElementById('modal-cancel-btn');
     const modalConfirmBtn = document.getElementById('modal-confirm-btn');
 
@@ -80,10 +87,14 @@ document.addEventListener('DOMContentLoaded', () => {
     const openCustomModal = ({
         title = 'Informasi',
         message = '',
-        type = 'alert', // 'alert' | 'confirm' | 'prompt'
+        type = 'alert', // 'alert' | 'confirm' | 'prompt' | 'edit-item'
         defaultValue = '',
         placeholder = '',
+        label1 = '',
         inputType = 'text',
+        defaultValue2 = '',
+        placeholder2 = '',
+        label2 = '',
         confirmText = 'OK',
         cancelText = 'Batal',
         isDanger = false
@@ -98,20 +109,33 @@ document.addEventListener('DOMContentLoaded', () => {
             modalCancelBtn.textContent = cancelText;
             modalCancelBtn.style.display = (type === 'alert') ? 'none' : 'inline-flex';
 
-            if (type === 'prompt') {
-                modalInput.style.display = 'block';
+            const isPromptLike = (type === 'prompt' || type === 'edit-item');
+            modalField1.style.display = isPromptLike ? 'flex' : 'none';
+            modalField2.style.display = (type === 'edit-item') ? 'flex' : 'none';
+
+            if (isPromptLike) {
+                modalLabel1.textContent = label1;
+                modalLabel1.style.display = label1 ? 'block' : 'none';
                 modalInput.type = inputType;
                 modalInput.inputMode = (inputType === 'number') ? 'numeric' : 'text';
                 modalInput.placeholder = placeholder;
                 modalInput.value = defaultValue;
             } else {
-                modalInput.style.display = 'none';
                 modalInput.value = '';
+            }
+
+            if (type === 'edit-item') {
+                modalLabel2.textContent = label2;
+                modalLabel2.style.display = label2 ? 'block' : 'none';
+                modalInputSecondary.placeholder = placeholder2;
+                modalInputSecondary.value = defaultValue2;
+            } else {
+                modalInputSecondary.value = '';
             }
 
             modalOverlay.classList.add('show');
 
-            if (type === 'prompt') {
+            if (isPromptLike) {
                 setTimeout(() => {
                     modalInput.focus();
                     if (defaultValue) modalInput.select();
@@ -123,18 +147,23 @@ document.addEventListener('DOMContentLoaded', () => {
                 modalConfirmBtn.removeEventListener('click', onConfirm);
                 modalCancelBtn.removeEventListener('click', onCancel);
                 modalOverlay.removeEventListener('click', onOverlayClick);
-                modalInput.removeEventListener('keydown', onKeyDown);
+                modalInput.removeEventListener('keydown', onKeyDown1);
+                modalInputSecondary.removeEventListener('keydown', onKeyDown2);
                 resolve(result);
             };
 
             const onConfirm = () => {
-                if (type === 'prompt') finish(modalInput.value);
-                else finish(true);
+                if (type === 'edit-item') {
+                    finish({ name: modalInput.value, price: modalInputSecondary.value });
+                } else if (type === 'prompt') {
+                    finish(modalInput.value);
+                } else {
+                    finish(true);
+                }
             };
 
             const onCancel = () => {
-                if (type === 'prompt') finish(null);
-                else finish(false);
+                finish(isPromptLike ? null : false);
             };
 
             const onOverlayClick = (e) => {
@@ -144,7 +173,15 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
             };
 
-            const onKeyDown = (e) => {
+            const onKeyDown1 = (e) => {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    if (type === 'edit-item') modalInputSecondary.focus();
+                    else onConfirm();
+                }
+            };
+
+            const onKeyDown2 = (e) => {
                 if (e.key === 'Enter') {
                     e.preventDefault();
                     onConfirm();
@@ -154,7 +191,8 @@ document.addEventListener('DOMContentLoaded', () => {
             modalConfirmBtn.addEventListener('click', onConfirm);
             modalCancelBtn.addEventListener('click', onCancel);
             modalOverlay.addEventListener('click', onOverlayClick);
-            modalInput.addEventListener('keydown', onKeyDown);
+            modalInput.addEventListener('keydown', onKeyDown1);
+            modalInputSecondary.addEventListener('keydown', onKeyDown2);
         });
     };
 
@@ -168,6 +206,20 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const showPrompt = (title, message, options = {}) => {
         return openCustomModal({ title, message, type: 'prompt', confirmText: 'Simpan', ...options });
+    };
+
+    const showEditItemModal = (currentName, currentPrice) => {
+        return openCustomModal({
+            title: 'Edit Barang',
+            type: 'edit-item',
+            label1: 'Nama Barang',
+            defaultValue: currentName,
+            placeholder: 'Masukkan nama barang...',
+            label2: 'Harga Satuan (Rp)',
+            defaultValue2: currentPrice > 0 ? currentPrice : '',
+            placeholder2: 'Contoh: 15000 (kosongkan jika Rp 0)',
+            confirmText: 'Simpan'
+        });
     };
 
     const categories = ["Umum", "Sayuran & Buah", "Daging & Ikan", "Bumbu Dapur", "Minuman", "Kebersihan"];
@@ -447,7 +499,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 catItems.forEach((item) => {
                     const statusIcon = item.completed ? '✅' : '⏳';
                     const priceText = item.price > 0 ? ` - ${formatRupiah(item.price * item.qty)}` : '';
-                    waText += `- ${item.text} (${item.qty} ${item.unit || 'Pcs'})${priceText} ${statusIcon}\n`;
+                    const noteText = item.note ? ` [${item.note}]` : '';
+                    waText += `- ${item.text} (${item.qty} ${item.unit || 'Pcs'})${noteText}${priceText} ${statusIcon}\n`;
                 });
                 waText += `\n`;
             }
@@ -539,13 +592,21 @@ document.addEventListener('DOMContentLoaded', () => {
                                     <option value="Dus" ${item.unit === 'Dus' ? 'selected' : ''}>Dus</option>
                                     <option value="Kotak" ${item.unit === 'Kotak' ? 'selected' : ''}>Kotak</option>
                                     <option value="Set" ${item.unit === 'Set' ? 'selected' : ''}>Set</option>
+                                    <option value="Gros" ${item.unit === 'Gros' ? 'selected' : ''}>Gros</option>
                                     <option value="G" ${item.unit === 'G' ? 'selected' : ''}>G</option>
                                     <option value="Kg" ${item.unit === 'Kg' ? 'selected' : ''}>Kg</option>
                                     <option value="Ons" ${item.unit === 'Ons' ? 'selected' : ''}>Ons</option>
                                     <option value="Liter" ${item.unit === 'Liter' ? 'selected' : ''}>Liter</option>
                                 </select>
+                                <button class="note-btn ${item.note ? 'has-note' : ''}" onclick="editItemNote(${item.originalIndex})" aria-label="Keterangan barang">
+                                    ${ICONS.note}
+                                    ${item.note ? `<span class="note-text">${escapeHTML(item.note)}</span>` : ''}
+                                </button>
                             </div>
-                            <button class="delete-btn" onclick="deleteItem(${item.originalIndex})" aria-label="Hapus barang">${ICONS.trash}</button>
+                            <div class="item-action-btns">
+                                <button class="edit-btn" onclick="editItem(${item.originalIndex})" aria-label="Edit barang">${ICONS.edit}</button>
+                                <button class="delete-btn" onclick="deleteItem(${item.originalIndex})" aria-label="Hapus barang">${ICONS.trash}</button>
+                            </div>
                         </div>
                     `;
                     shoppingList.appendChild(li);
@@ -615,6 +676,45 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (confirmed) {
             currentList.items.splice(index, 1);
+            saveAppData();
+            renderDetailList();
+        }
+    };
+
+    window.editItem = async (index) => {
+        const currentList = appData.find(l => l.id === currentListId);
+        if (!currentList || !currentList.items[index]) return;
+
+        const item = currentList.items[index];
+        const result = await showEditItemModal(item.text, parseInt(item.price) || 0);
+        if (result !== null) {
+            const cleanName = result.name.trim();
+            if (cleanName !== '') {
+                item.text = cleanName;
+                saveToHistory(cleanName);
+            }
+            item.price = parseInt(result.price) || 0;
+            saveAppData();
+            renderDetailList();
+        }
+    };
+
+    window.editItemNote = async (index) => {
+        const currentList = appData.find(l => l.id === currentListId);
+        if (!currentList || !currentList.items[index]) return;
+
+        const item = currentList.items[index];
+        const newNote = await showPrompt(
+            'Keterangan Barang',
+            `Tambahkan catatan untuk "${item.text}" (kosongkan untuk menghapus):`,
+            {
+                defaultValue: item.note || '',
+                placeholder: 'Cth: Kemasan 2L, warna merah, pedas...'
+            }
+        );
+
+        if (newNote !== null) {
+            item.note = newNote.trim();
             saveAppData();
             renderDetailList();
         }

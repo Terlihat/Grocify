@@ -731,10 +731,11 @@ body {
     gap: 10px;
     z-index: 10;
 }
-.input-wrapper { flex: 1; display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+.input-wrapper { flex: 1; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 
 #category-select {
-    padding: 9px 12px;
+    height: 42px;
+    padding: 0 12px;
     border-radius: 10px;
     border: 1px solid var(--border-color);
     background-color: var(--bg-color);
@@ -746,6 +747,7 @@ body {
 #category-select:focus { border-color: var(--primary-color); }
 
 .suggestions-container { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
+.suggestions-container:empty { display: none; }
 .suggestions-container::-webkit-scrollbar { display: none; }
 .suggestion-chip {
     background-color: var(--bg-color);
@@ -761,7 +763,8 @@ body {
 
 .input-row { display: flex; gap: 6px; }
 #item-input, #price-input {
-    padding: 11px 12px;
+    height: 42px;
+    padding: 0 12px;
     border-radius: 10px;
     border: 1px solid var(--border-color);
     background-color: var(--bg-color);
@@ -786,15 +789,16 @@ body {
     color: #fff;
     border: none;
     border-radius: 50%;
-    width: 44px;
-    height: 44px;
+    width: 42px;
+    height: 42px;
     cursor: pointer;
     display: flex;
     align-items: center;
     justify-content: center;
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+    transition: transform 0.15s;
 }
-#add-btn .icon-svg { width: 22px; height: 22px; }
+#add-btn .icon-svg { width: 21px; height: 21px; }
 #add-btn:active { transform: scale(0.94); }
 
 .mic-btn {
@@ -802,14 +806,20 @@ body {
     color: var(--text-secondary);
     border: 1px solid var(--border-color);
     border-radius: 50%;
-    width: 38px;
-    height: 38px;
+    width: 42px;
+    height: 42px;
     cursor: pointer;
     display: flex;
     align-items: center;
     justify-content: center;
+    transition: transform 0.15s, border-color 0.2s, color 0.2s;
 }
-.mic-btn .icon-svg { width: 17px; height: 17px; }
+.mic-btn .icon-svg { width: 19px; height: 19px; }
+.mic-btn:active {
+    transform: scale(0.94);
+    border-color: var(--primary-color);
+    color: var(--primary-color);
+}
 .mic-btn.recording {
     background-color: var(--danger-color);
     color: #fff;

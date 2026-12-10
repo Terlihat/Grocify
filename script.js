@@ -528,11 +528,10 @@ document.addEventListener('DOMContentLoaded', () => {
                                     <option value="Dus" ${item.unit === 'Dus' ? 'selected' : ''}>Dus</option>
                                     <option value="Kotak" ${item.unit === 'Kotak' ? 'selected' : ''}>Kotak</option>
                                     <option value="Set" ${item.unit === 'Set' ? 'selected' : ''}>Set</option>
-                                    <option value="Gros" ${item.unit === 'Gros' ? 'selected' : ''}>Gros</option>
                                     <option value="G" ${item.unit === 'G' ? 'selected' : ''}>G</option>
                                     <option value="Kg" ${item.unit === 'Kg' ? 'selected' : ''}>Kg</option>
                                     <option value="Ons" ${item.unit === 'Ons' ? 'selected' : ''}>Ons</option>
-                                    <option value="Ltr" ${item.unit === 'Ltr' ? 'selected' : ''}>Ltr</option>
+                                    <option value="Liter" ${item.unit === 'Liter' ? 'selected' : ''}>Liter</option>
                                 </select>
                             </div>
                             <button class="delete-btn" onclick="deleteItem(${item.originalIndex})" aria-label="Hapus barang">${ICONS.trash}</button>

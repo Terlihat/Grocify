@@ -1268,5 +1268,238 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
+    // --- ENGINES: NORMALISASI DATA & PENCADANGAN LOKAL ---
+    const normalizeAppData = (lists) => {
+        if (!Array.isArray(lists)) return [];
+        return lists
+            .filter(list => list && typeof list === 'object')
+            .map((list, idx) => ({
+                id: String(list.id || (Date.now() + idx)),
+                name: String(list.name || 'Daftar Tanpa Nama').trim() || 'Daftar Tanpa Nama',
+                items: Array.isArray(list.items)
+                    ? list.items
+                        .filter(item => item && typeof item === 'object' && String(item.text || '').trim() !== '')
+                        .map(item => ({
+                            text: String(item.text).trim(),
+                            completed: Boolean(item.completed),
+                            category: categories.includes(item.category) ? item.category : 'Umum',
+                            price: Math.max(0, parseInt(item.price) || 0),
+                            qty: Math.max(1, parseInt(item.qty) || 1),
+                            unit: String(item.unit || 'Pcs'),
+                            note: String(item.note || '').trim(),
+                            packSize: Math.max(1, parseInt(item.packSize) || 1)
+                        }))
+                    : []
+            }));
+    };
+
+    // Pastikan data lama otomatis menyesuaikan struktur versi terbaru tanpa hilang
+    appData = normalizeAppData(appData);
+    saveAppData();
+
+    const backupTriggerBtn = document.getElementById('backup-trigger-btn');
+    const backupSheetOverlay = document.getElementById('backup-sheet-overlay');
+    const backupSheet = document.getElementById('backup-sheet');
+    const closeBackupSheetBtn = document.getElementById('close-backup-sheet');
+    const backupDataSummaryEl = document.getElementById('backup-data-summary');
+    const backupLastDateEl = document.getElementById('backup-last-date');
+    const btnExportBackup = document.getElementById('btn-export-backup');
+    const btnImportMerge = document.getElementById('btn-import-merge');
+    const btnImportReplace = document.getElementById('btn-import-replace');
+    const backupFileInput = document.getElementById('backup-file-input');
+
+    let pendingRestoreMode = 'merge'; // 'merge' | 'replace'
+
+    const updateBackupSummaryUI = () => {
+        const totalLists = appData.length;
+        const totalItems = appData.reduce((acc, l) => acc + l.items.length, 0);
+        if (backupDataSummaryEl) {
+            backupDataSummaryEl.textContent = `${totalLists} Daftar • ${totalItems} Barang`;
+        }
+        const lastBackupTs = localStorage.getItem('grocify_last_backup');
+        if (backupLastDateEl) {
+            backupLastDateEl.textContent = lastBackupTs ? formatDate(lastBackupTs) : 'Belum pernah';
+        }
+    };
+
+    const openBackupSheet = () => {
+        updateBackupSummaryUI();
+        if (backupSheetOverlay) backupSheetOverlay.classList.add('show');
+        if (backupSheet) backupSheet.classList.add('show');
+    };
+
+    const closeBackupSheet = () => {
+        if (backupSheetOverlay) backupSheetOverlay.classList.remove('show');
+        if (backupSheet) backupSheet.classList.remove('show');
+    };
+
+    if (backupTriggerBtn) backupTriggerBtn.addEventListener('click', openBackupSheet);
+    if (backupSheetOverlay) backupSheetOverlay.addEventListener('click', closeBackupSheet);
+    if (closeBackupSheetBtn) closeBackupSheetBtn.addEventListener('click', closeBackupSheet);
+
+    // 1. EKSPOR / CADANGKAN DATA KE FILE .JSON
+    if (btnExportBackup) {
+        btnExportBackup.addEventListener('click', () => {
+            const now = Date.now();
+            const d = new Date(now);
+            const dateTag = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+            const backupPayload = {
+                app: 'Smart Grocify',
+                schemaVersion: 1,
+                exportedAt: now,
+                data: {
+                    appData: normalizeAppData(appData),
+                    itemHistory: itemHistory,
+                    memo: localStorage.getItem('grocify_memo') || '',
+                    theme: localStorage.getItem('grocify_theme') || 'default',
+                    retailSettings: retailSettings
+                }
+            };
+
+            const jsonStr = JSON.stringify(backupPayload, null, 2);
+            const blob = new Blob([jsonStr], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `Smart-Grocify-Backup-${dateTag}.json`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+            localStorage.setItem('grocify_last_backup', String(now));
+            updateBackupSummaryUI();
+            closeBackupSheet();
+            showToast('Cadangan data berhasil diunduh!');
+        });
+    }
+
+    // 2. PICU PILIH FILE CADANGAN
+    if (btnImportMerge && backupFileInput) {
+        btnImportMerge.addEventListener('click', () => {
+            pendingRestoreMode = 'merge';
+            backupFileInput.value = '';
+            backupFileInput.click();
+        });
+    }
+
+    if (btnImportReplace && backupFileInput) {
+        btnImportReplace.addEventListener('click', () => {
+            pendingRestoreMode = 'replace';
+            backupFileInput.value = '';
+            backupFileInput.click();
+        });
+    }
+
+    // 3. PROSES PEMULIHAN FILE .JSON
+    if (backupFileInput) {
+        backupFileInput.addEventListener('change', (e) => {
+            const file = e.target.files && e.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = async (event) => {
+                try {
+                    const parsed = JSON.parse(event.target.result);
+                    const payload = parsed && parsed.data ? parsed.data : parsed;
+
+                    if (!payload || !Array.isArray(payload.appData)) {
+                        await showAlert('File Tidak Valid', 'File yang dipilih bukan cadangan Smart Grocify yang sah.');
+                        return;
+                    }
+
+                    const incomingLists = normalizeAppData(payload.appData);
+                    const incomingItemsCount = incomingLists.reduce((acc, l) => acc + l.items.length, 0);
+                    const backupDateLabel = parsed.exportedAt ? formatDate(parsed.exportedAt) : '-';
+
+                    closeBackupSheet();
+
+                    if (pendingRestoreMode === 'replace') {
+                        const confirmed = await showConfirm(
+                            'Timpa Semua Data?',
+                            `File cadangan (${backupDateLabel}) berisi ${incomingLists.length} daftar dan ${incomingItemsCount} barang. Seluruh data saat ini akan diganti.`,
+                            'Ya, Pulihkan',
+                            true
+                        );
+                        if (!confirmed) return;
+
+                        appData = incomingLists;
+                        saveAppData();
+
+                        if (Array.isArray(payload.itemHistory)) {
+                            itemHistory = payload.itemHistory.filter(h => typeof h === 'string' && h.trim() !== '');
+                            localStorage.setItem('grocify_history', JSON.stringify(itemHistory));
+                        }
+                        if (typeof payload.memo === 'string') {
+                            localStorage.setItem('grocify_memo', payload.memo);
+                            if (memoTextarea) memoTextarea.value = payload.memo;
+                        }
+                        if (typeof payload.theme === 'string' && themeColors[payload.theme]) {
+                            applyTheme(payload.theme);
+                        }
+                        if (payload.retailSettings && typeof payload.retailSettings === 'object') {
+                            retailSettings = {
+                                profitPercent: payload.retailSettings.profitPercent ?? 20,
+                                roundStep: parseInt(payload.retailSettings.roundStep) || 500
+                            };
+                            saveRetailSettings();
+                        }
+
+                        renderDashboard();
+                        showToast('Seluruh data berhasil dipulihkan!');
+                    } else {
+                        const confirmed = await showConfirm(
+                            'Gabungkan Data Cadangan?',
+                            `File cadangan (${backupDateLabel}) berisi ${incomingLists.length} daftar (${incomingItemsCount} barang). Daftar baru akan ditambahkan tanpa menghapus data saat ini.`,
+                            'Gabungkan',
+                            false
+                        );
+                        if (!confirmed) return;
+
+                        const existingIds = new Set(appData.map(l => l.id));
+                        let addedCount = 0;
+
+                        incomingLists.forEach(list => {
+                            if (!existingIds.has(list.id)) {
+                                appData.push(list);
+                                existingIds.add(list.id);
+                                addedCount++;
+                            }
+                        });
+
+                        // Urutkan daftar terbaru di atas berdasarkan timestamp id
+                        appData.sort((a, b) => (parseInt(b.id) || 0) - (parseInt(a.id) || 0));
+                        saveAppData();
+
+                        if (Array.isArray(payload.itemHistory)) {
+                            payload.itemHistory.forEach(h => {
+                                if (typeof h === 'string') saveToHistory(h);
+                            });
+                        }
+
+                        if (typeof payload.memo === 'string' && payload.memo.trim() !== '') {
+                            const currentMemo = (localStorage.getItem('grocify_memo') || '').trim();
+                            if (currentMemo === '') {
+                                localStorage.setItem('grocify_memo', payload.memo);
+                                if (memoTextarea) memoTextarea.value = payload.memo;
+                            }
+                        }
+
+                        renderDashboard();
+                        showToast(
+                            addedCount > 0
+                                ? `${addedCount} daftar baru berhasil digabungkan!`
+                                : 'Semua daftar dari cadangan sudah ada di perangkat ini.'
+                        );
+                    }
+                } catch (err) {
+                    await showAlert('Gagal Membaca File', 'Format file JSON rusak atau tidak dapat dibaca.');
+                }
+            };
+            reader.readAsText(file);
+        });
+    }
+
     renderDashboard();
 });

@@ -381,13 +381,27 @@ body {
     box-shadow: var(--shadow-soft);
     transition: opacity 0.2s, border-color 0.2s;
 }
-.list-item.completed {
+
+/* Klik 1: Centang (Nama & harga tetap jelas, tidak dicoret) */
+.list-item.completed .checkbox {
+    background-color: var(--primary-color);
+    border-color: var(--primary-color);
+    color: #fff;
+}
+
+/* Klik 2: Tanda X (Mencoret nama barang & harga) */
+.list-item.crossed {
     opacity: 0.72;
 }
-.list-item.completed .item-text,
-.list-item.completed .item-price {
+.list-item.crossed .item-text,
+.list-item.crossed .item-price {
     text-decoration: line-through;
     color: var(--text-secondary);
+}
+.list-item.crossed .checkbox {
+    background-color: var(--danger-color);
+    border-color: var(--danger-color);
+    color: #fff;
 }
 
 /* Baris Atas: Checkbox + Nama Panjang (Bisa Wrap) + Harga */
@@ -398,6 +412,9 @@ body {
     width: 100%;
     cursor: pointer;
     padding: 2px 0;
+}
+.item-left:active .checkbox {
+    transform: scale(0.88);
 }
 
 .checkbox {
@@ -414,11 +431,6 @@ body {
     flex-shrink: 0;
 }
 .checkbox .icon-svg { width: 15px; height: 15px; stroke-width: 3; }
-.list-item.completed .checkbox {
-    background-color: var(--primary-color);
-    border-color: var(--primary-color);
-    color: #fff;
-}
 
 .item-info {
     display: flex;

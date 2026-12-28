@@ -9,6 +9,7 @@ document.addEventListener('DOMContentLoaded', () => {
         whatsapp: `<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>`,
         trash: `<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>`,
         check: `<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`,
+        x: `<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>`,
         minus: `<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/></svg>`,
         plus: `<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>`,
         catUmum: `<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>`,
@@ -154,9 +155,11 @@ document.addEventListener('DOMContentLoaded', () => {
             modalOverlay.classList.add('show');
 
             if (isPromptLike) {
+                const targetInput = (type === 'edit-item') ? modalInputSecondary : modalInput;
+                targetInput.focus();
                 setTimeout(() => {
-                    modalInput.focus();
-                    if (defaultValue) modalInput.select();
+                    targetInput.focus();
+                    if (targetInput.value !== '') targetInput.select();
                 }, 60);
             }
 
@@ -346,6 +349,13 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     };
 
+    const getItemStatus = (item) => {
+        if (item.status === 'checked' || item.status === 'crossed' || item.status === 'pending') {
+            return item.status;
+        }
+        return item.completed ? 'checked' : 'pending';
+    };
+
     const formatRupiah = (num) => {
         return 'Rp ' + new Intl.NumberFormat('id-ID').format(num);
     };
@@ -507,9 +517,18 @@ document.addEventListener('DOMContentLoaded', () => {
             const itemPrice = parseInt(item.price) || 0;
             const itemQty = parseInt(item.qty) || 1;
             const subTotal = itemPrice * itemQty;
-            totalAnggaran += subTotal;
-            if (item.completed) totalDibeli += subTotal;
-            return { ...item, price: itemPrice, qty: itemQty, category: item.category || 'Umum' };
+            const status = getItemStatus(item);
+
+            if (status !== 'crossed') totalAnggaran += subTotal;
+            if (status === 'checked') totalDibeli += subTotal;
+
+            return {
+                ...item,
+                price: itemPrice,
+                qty: itemQty,
+                status,
+                category: item.category || 'Umum'
+            };
         });
         
         categories.forEach(category => {
@@ -517,10 +536,14 @@ document.addEventListener('DOMContentLoaded', () => {
             if (catItems.length > 0) {
                 waText += `*_${category}_*\n`;
                 catItems.forEach((item) => {
-                    const statusIcon = item.completed ? '✅' : '⏳';
+                    const statusIcon = item.status === 'checked' ? '✅' : item.status === 'crossed' ? '❌' : '⏳';
                     const priceText = item.price > 0 ? ` - ${formatRupiah(item.price * item.qty)}` : '';
                     const noteText = item.note ? ` [${item.note}]` : '';
-                    waText += `- ${item.text} (${item.qty} ${item.unit || 'Pcs'})${noteText}${priceText} ${statusIcon}\n`;
+                    const lineContent = `${item.text.trim()} (${item.qty} ${item.unit || 'Pcs'})${noteText}${priceText}`;
+
+                    waText += item.status === 'crossed'
+                        ? `- ~${lineContent}~ ${statusIcon}\n`
+                        : `- ${lineContent} ${statusIcon}\n`;
                 });
                 waText += `\n`;
             }
@@ -543,7 +566,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const renderDetailList = () => {
         const currentList = appData.find(l => l.id === currentListId);
-        if(!currentList) return;
+        if (!currentList) return;
 
         shoppingList.innerHTML = ''; 
         let totalAnggaran = 0;
@@ -551,8 +574,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
         currentList.items.forEach(item => {
             const subTotal = (parseInt(item.price) || 0) * (parseInt(item.qty) || 1);
-            totalAnggaran += subTotal;
-            if (item.completed) totalDibeli += subTotal;
+            const status = getItemStatus(item);
+            if (status !== 'crossed') totalAnggaran += subTotal;
+            if (status === 'checked') totalDibeli += subTotal;
         });
 
         totalPriceEl.textContent = formatRupiah(totalAnggaran);
@@ -584,13 +608,15 @@ document.addEventListener('DOMContentLoaded', () => {
                 shoppingList.appendChild(header);
 
                 catItems.forEach(item => {
+                    const status = getItemStatus(item);
                     const li = document.createElement('li');
-                    li.className = `list-item ${item.completed ? 'completed' : ''}`;
+                    li.className = `list-item ${status === 'checked' ? 'completed' : status === 'crossed' ? 'crossed' : ''}`.trim();
                     const displayPrice = item.price > 0 ? formatRupiah(item.price * item.qty) : '';
+                    const checkboxIcon = status === 'checked' ? ICONS.check : status === 'crossed' ? ICONS.x : '';
 
                     li.innerHTML = `
                         <div class="item-left" onclick="toggleComplete(${item.originalIndex})">
-                            <div class="checkbox">${ICONS.check}</div>
+                            <div class="checkbox">${checkboxIcon}</div>
                             <div class="item-info">
                                 <span class="item-text">${escapeHTML(item.text)}</span>
                                 ${displayPrice ? `<span class="item-price">${displayPrice}</span>` : ''}
@@ -614,7 +640,7 @@ document.addEventListener('DOMContentLoaded', () => {
                                     <option value="Box" ${item.unit === 'Box' ? 'selected' : ''}>Box</option>
                                     <option value="Klg" ${item.unit === 'Klg' ? 'selected' : ''}>Klg</option>
                                     <option value="Rim" ${item.unit === 'Rim' ? 'selected' : ''}>Rim</option>
-                                    <option value="Btl" ${item.unit === 'Btl' ? 'selected' : ''}>Btl</option>
+                                    <option value="BTL" ${item.unit === 'BTL' ? 'selected' : ''}>BTL</option>
                                     <option value="Ren" ${item.unit === 'Ren' ? 'selected' : ''}>Ren</option>
                                     <option value="Bal" ${item.unit === 'Bal' ? 'selected' : ''}>Bal</option>
                                     <option value="Buah" ${item.unit === 'Buah' ? 'selected' : ''}>Buah</option>
@@ -683,8 +709,22 @@ document.addEventListener('DOMContentLoaded', () => {
 
     window.toggleComplete = (index) => {
         const currentList = appData.find(l => l.id === currentListId);
-        if(!currentList || !currentList.items[index]) return;
-        currentList.items[index].completed = !currentList.items[index].completed;
+        if (!currentList || !currentList.items[index]) return;
+
+        const item = currentList.items[index];
+        const currentStatus = getItemStatus(item);
+
+        if (currentStatus === 'pending') {
+            item.status = 'checked';
+            item.completed = true;
+        } else if (currentStatus === 'checked') {
+            item.status = 'crossed';
+            item.completed = false;
+        } else {
+            item.status = 'pending';
+            item.completed = false;
+        }
+
         saveAppData();
         renderDetailList();
     };

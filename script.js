@@ -860,7 +860,7 @@ document.addEventListener('DOMContentLoaded', () => {
     optRename.addEventListener('click', async () => {
         closeBottomSheet();
         const currentList = appData.find(l => l.id === currentListId);
-        if(!currentList) return;
+        if (!currentList) return;
 
         const newName = await showPrompt(
             'Ganti Nama Daftar',
@@ -884,7 +884,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const currentList = appData.find(l => l.id === currentListId);
         if (!currentList) return;
 
-        const checkedItems = currentList.items.filter(item => item.completed);
+        const checkedItems = currentList.items.filter(item => getItemStatus(item) === 'checked');
         if (checkedItems.length === 0) {
             await showAlert('Belum Ada Item Dicentang', 'Centang minimal satu barang terlebih dahulu untuk mengedit namanya.');
             return;
@@ -932,7 +932,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const currentList = appData.find(l => l.id === currentListId);
         if (!currentList) return;
         
-        const checkedItems = currentList.items.filter(item => item.completed);
+        const checkedItems = currentList.items.filter(item => getItemStatus(item) === 'checked');
         if (checkedItems.length === 0) {
             await showAlert('Belum Ada Item Dicentang', 'Centang minimal satu barang terlebih dahulu untuk mengedit harganya.');
             return;
@@ -945,10 +945,8 @@ document.addEventListener('DOMContentLoaded', () => {
         );
         if (inputPrice !== null) {
             const newPrice = parseInt(inputPrice) || 0;
-            currentList.items.forEach(item => {
-                if (item.completed) {
-                    item.price = newPrice;
-                }
+            checkedItems.forEach(item => {
+                item.price = newPrice;
             });
             saveAppData();
             renderDetailList();
@@ -958,8 +956,11 @@ document.addEventListener('DOMContentLoaded', () => {
     optUncheckAll.addEventListener('click', () => {
         closeBottomSheet();
         const currentList = appData.find(l => l.id === currentListId);
-        if(!currentList) return;
-        currentList.items.forEach(item => item.completed = false);
+        if (!currentList) return;
+        currentList.items.forEach(item => {
+            item.status = 'pending';
+            item.completed = false;
+        });
         saveAppData();
         renderDetailList();
     });
@@ -967,8 +968,11 @@ document.addEventListener('DOMContentLoaded', () => {
     optCheckAll.addEventListener('click', () => {
         closeBottomSheet();
         const currentList = appData.find(l => l.id === currentListId);
-        if(!currentList) return;
-        currentList.items.forEach(item => item.completed = true);
+        if (!currentList) return;
+        currentList.items.forEach(item => {
+            item.status = 'checked';
+            item.completed = true;
+        });
         saveAppData();
         renderDetailList();
     });

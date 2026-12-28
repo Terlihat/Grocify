@@ -1019,23 +1019,21 @@ body {
     padding-bottom: 0;
 }
 
-.retail-title-wrap {
+.detail-top h1.retail-header-title {
+    display: block;
     flex: 1;
     min-width: 0;
-    display: flex;
-    flex-direction: column;
-}
-.retail-title-wrap h1 {
-    font-size: 16.5px;
-    line-height: 1.2;
-}
-.retail-subtitle {
-    font-size: 11.5px;
-    color: var(--text-secondary);
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.25;
+    color: var(--text-primary);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    margin-top: 2px;
+}
+.retail-header-title span {
+    font-weight: 500;
+    color: var(--text-secondary);
 }
 
 .retail-controls {

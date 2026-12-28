@@ -611,6 +611,13 @@ document.addEventListener('DOMContentLoaded', () => {
                                     <option value="Pak" ${item.unit === 'Pak' ? 'selected' : ''}>Pak</option>
                                     <option value="Dus" ${item.unit === 'Dus' ? 'selected' : ''}>Dus</option>
                                     <option value="Kotak" ${item.unit === 'Kotak' ? 'selected' : ''}>Kotak</option>
+                                    <option value="Box" ${item.unit === 'Box' ? 'selected' : ''}>Box</option>
+                                    <option value="Klg" ${item.unit === 'Klg' ? 'selected' : ''}>Klg</option>
+                                    <option value="Rim" ${item.unit === 'Rim' ? 'selected' : ''}>Rim</option>
+                                    <option value="Btl" ${item.unit === 'Btl' ? 'selected' : ''}>Btl</option>
+                                    <option value="Ren" ${item.unit === 'Ren' ? 'selected' : ''}>Ren</option>
+                                    <option value="Bal" ${item.unit === 'Bal' ? 'selected' : ''}>Bal</option>
+                                    <option value="Buah" ${item.unit === 'Buah' ? 'selected' : ''}>Buah</option>
                                     <option value="Set" ${item.unit === 'Set' ? 'selected' : ''}>Set</option>
                                     <option value="Gros" ${item.unit === 'Gros' ? 'selected' : ''}>Gros</option>
                                     <option value="G" ${item.unit === 'G' ? 'selected' : ''}>G</option>
@@ -1000,9 +1007,15 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     const syncRetailControlsUI = () => {
+        const validSteps = [500, 1000, 2000];
+        if (!validSteps.includes(parseInt(retailSettings.roundStep))) {
+            retailSettings.roundStep = 500;
+            saveRetailSettings();
+        }
+
         retailProfitInput.value = retailSettings.profitPercent;
         roundPills.forEach(pill => {
-            pill.classList.toggle('active', parseInt(pill.dataset.round) === retailSettings.roundStep);
+            pill.classList.toggle('active', parseInt(pill.dataset.round) === parseInt(retailSettings.roundStep));
         });
     };
 

@@ -659,6 +659,7 @@ document.addEventListener('DOMContentLoaded', () => {
                                     <option value="Ren" ${item.unit === 'Ren' ? 'selected' : ''}>Ren</option>
                                     <option value="Bal" ${item.unit === 'Bal' ? 'selected' : ''}>Bal</option>
                                     <option value="Buah" ${item.unit === 'Buah' ? 'selected' : ''}>Buah</option>
+                                    <option value="TPS" ${item.unit === 'TPS' ? 'selected' : ''}>TPS</option>
                                     <option value="Set" ${item.unit === 'Set' ? 'selected' : ''}>Set</option>
                                     <option value="Gros" ${item.unit === 'Gros' ? 'selected' : ''}>Gros</option>
                                     <option value="G" ${item.unit === 'G' ? 'selected' : ''}>G</option>

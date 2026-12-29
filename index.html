@@ -38,6 +38,12 @@
                         Buat
                     </button>
                 </div>
+                <button type="button" id="open-global-search-btn" class="global-search-trigger">
+                    <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+                    </svg>
+                    <span>Cari &amp; bandingkan harga di semua daftar...</span>
+                </button>
             </header>
             
             <main id="lists-container" class="dashboard-main"></main>
@@ -241,6 +247,26 @@
             <main class="retail-main">
                 <ul id="retail-list"></ul>
             </main>
+        </div>
+
+        <!-- HALAMAN PENCARIAN PRODUK GLOBAL -->
+        <div id="global-search-view" class="global-search-view" style="display: none;">
+            <div class="global-search-header">
+                <button type="button" id="global-search-back-btn" class="icon-btn" aria-label="Kembali">
+                    <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="m15 18-6-6 6-6"/>
+                    </svg>
+                </button>
+                <div class="global-search-input-wrap">
+                    <input type="text" id="global-search-input" placeholder="Cari produk (misal: Teh Kotak)..." autocomplete="off">
+                    <button type="button" id="global-search-clear-btn" class="global-search-clear" style="display: none;" aria-label="Hapus pencarian">&times;</button>
+                </div>
+            </div>
+            <div id="global-search-meta" class="global-search-meta"></div>
+            <div id="global-search-content" class="global-search-content">
+                <div id="global-search-summary"></div>
+                <ul id="global-search-results" class="global-search-results"></ul>
+            </div>
         </div>
 
         <!-- BOTTOM NAVBAR -->

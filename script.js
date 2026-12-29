@@ -89,6 +89,16 @@ document.addEventListener('DOMContentLoaded', () => {
     const searchItemsInput = document.getElementById('search-items-input');
     const closeSearchBtn = document.getElementById('close-search-btn');
 
+    // Global Search Elements
+    const openGlobalSearchBtn = document.getElementById('open-global-search-btn');
+    const globalSearchView = document.getElementById('global-search-view');
+    const globalSearchBackBtn = document.getElementById('global-search-back-btn');
+    const globalSearchInput = document.getElementById('global-search-input');
+    const globalSearchClearBtn = document.getElementById('global-search-clear-btn');
+    const globalSearchMeta = document.getElementById('global-search-meta');
+    const globalSearchSummary = document.getElementById('global-search-summary');
+    const globalSearchResults = document.getElementById('global-search-results');
+
     // Custom Modal Elements
     const modalOverlay = document.getElementById('custom-modal-overlay');
     const modalTitle = document.getElementById('modal-title');
@@ -493,6 +503,8 @@ document.addEventListener('DOMContentLoaded', () => {
     window.addEventListener('popstate', (event) => {
         if (retailView.style.display === 'flex') {
             closeRetailView();
+        } else if (globalSearchView.style.display === 'flex') {
+            closeGlobalSearchView(true);
         } else if (detailView.style.display === 'flex') {
             closeDetailView(true);
         } else {
@@ -1243,6 +1255,184 @@ document.addEventListener('DOMContentLoaded', () => {
             syncRetailControlsUI();
             renderRetailView();
         });
+    });
+
+    // --- PENCARIAN PRODUK GLOBAL & REKOMENDASI HARGA ECERAN TERMURAH ---
+    const openGlobalSearchView = () => {
+        const profitPct = Math.max(0, parseFloat(retailSettings.profitPercent) || 0);
+        const roundStep = parseInt(retailSettings.roundStep) || 500;
+        globalSearchMeta.textContent = `Hitungan eceran memakai pengaturan saat ini: Laba ${profitPct}% • Pembulatan ${formatRupiah(roundStep)}`;
+
+        globalSearchView.style.display = 'flex';
+        renderGlobalSearch(globalSearchInput.value);
+
+        setTimeout(() => globalSearchInput.focus(), 60);
+        window.history.pushState({ view: 'global_search_page' }, '');
+    };
+
+    const closeGlobalSearchView = (isPopStateTriggered = false) => {
+        globalSearchView.style.display = 'none';
+        if (!isPopStateTriggered) {
+            window.history.back();
+        }
+    };
+
+    const renderGlobalSearch = (rawQuery) => {
+        const query = rawQuery.trim();
+        globalSearchClearBtn.style.display = query ? 'block' : 'none';
+        globalSearchSummary.innerHTML = '';
+        globalSearchResults.innerHTML = '';
+
+        if (!query) {
+            globalSearchResults.innerHTML = `<li style="text-align:center; color: var(--text-secondary); margin-top: 36px; font-size: 13.5px; line-height: 1.5;">Ketik nama produk (misal: <strong>Teh Kotak</strong>) untuk melihat perbandingan harga eceran dari semua daftar belanja Anda.</li>`;
+            return;
+        }
+
+        const keywords = query.toLowerCase().split(/\s+/).filter(Boolean);
+        const profitPct = Math.max(0, parseFloat(retailSettings.profitPercent) || 0);
+        const roundStep = parseInt(retailSettings.roundStep) || 500;
+
+        const matches = [];
+
+        appData.forEach(list => {
+            list.items.forEach((item, index) => {
+                // Abaikan barang yang sedang dicoret (status X)
+                if (getItemStatus(item) === 'crossed') return;
+
+                const lowerName = item.text.toLowerCase();
+                const isMatch = keywords.every(kw => lowerName.includes(kw));
+                if (!isMatch) return;
+
+                const buyPrice = parseInt(item.price) || 0;
+                const qty = parseInt(item.qty) || 1;
+                const packSize = Math.max(1, parseInt(item.packSize) || 1);
+                const unitLabel = item.unit || 'Pcs';
+
+                let modalPerEcer = Infinity;
+                let retailPrice = Infinity;
+
+                if (buyPrice > 0) {
+                    modalPerEcer = buyPrice / packSize;
+                    const rawSellPrice = Number((modalPerEcer * (1 + profitPct / 100)).toFixed(2));
+                    retailPrice = Math.ceil(rawSellPrice / roundStep) * roundStep;
+                }
+
+                matches.push({
+                    listId: list.id,
+                    listName: list.name,
+                    listDate: formatDate(list.id),
+                    originalIndex: index,
+                    text: item.text,
+                    buyPrice,
+                    qty,
+                    packSize,
+                    unitLabel,
+                    modalPerEcer,
+                    retailPrice
+                });
+            });
+        });
+
+        if (matches.length === 0) {
+            globalSearchResults.innerHTML = `<li style="text-align:center; color: var(--text-secondary); margin-top: 36px; font-size: 13.5px;">Produk "<strong>${escapeHTML(query)}</strong>" tidak ditemukan di daftar mana pun.</li>`;
+            return;
+        }
+
+        // Urutkan dari Harga Eceran termurah, lalu Modal Ecer termurah; harga kosong di bawah
+        matches.sort((a, b) => {
+            if (a.retailPrice !== b.retailPrice) return a.retailPrice - b.retailPrice;
+            if (a.modalPerEcer !== b.modalPerEcer) return a.modalPerEcer - b.modalPerEcer;
+            return a.listName.localeCompare(b.listName);
+        });
+
+        const pricedMatches = matches.filter(m => m.buyPrice > 0);
+        const bestMatch = pricedMatches.length > 0 ? pricedMatches[0] : null;
+        const highestMatch = pricedMatches.length > 1 ? pricedMatches[pricedMatches.length - 1] : null;
+
+        // Tampilkan kotak rekomendasi termurah
+        if (bestMatch) {
+            const bestEcerUnit = bestMatch.packSize > 1 ? '/ecer' : `/${escapeHTML(bestMatch.unitLabel)}`;
+            const diffRetail = highestMatch ? (highestMatch.retailPrice - bestMatch.retailPrice) : 0;
+            const diffModal = highestMatch ? Math.round(highestMatch.modalPerEcer - bestMatch.modalPerEcer) : 0;
+
+            let savingsText = `Ditemukan di ${matches.length} daftar • Modal ecer ${formatRupiah(Math.round(bestMatch.modalPerEcer))}${bestEcerUnit}`;
+            if (highestMatch && diffRetail > 0) {
+                savingsText += ` • Hemat ${formatRupiah(diffRetail)}${bestEcerUnit} dibanding ${escapeHTML(highestMatch.listName)}`;
+            } else if (highestMatch && diffModal > 0) {
+                savingsText += ` • Modal lebih hemat ${formatRupiah(diffModal)}${bestEcerUnit} dibanding ${escapeHTML(highestMatch.listName)}`;
+            }
+
+            globalSearchSummary.innerHTML = `
+                <div class="best-deal-banner">
+                    <span class="best-deal-label">Rekomendasi Termurah</span>
+                    <div class="best-deal-title">${escapeHTML(bestMatch.listName)} — ${formatRupiah(bestMatch.retailPrice)}${bestEcerUnit}</div>
+                    <div class="best-deal-sub">${savingsText}</div>
+                </div>
+            `;
+        }
+
+        matches.forEach(item => {
+            const isCheapest = bestMatch &&
+                item.buyPrice > 0 &&
+                item.retailPrice === bestMatch.retailPrice &&
+                Math.round(item.modalPerEcer) === Math.round(bestMatch.modalPerEcer);
+
+            const ecerUnit = item.packSize > 1 ? '/ecer' : `/${escapeHTML(item.unitLabel)}`;
+            const packInfo = item.packSize > 1 ? ` • Isi ${item.packSize}` : '';
+            const modalLine = item.buyPrice > 0
+                ? `Modal: ${formatRupiah(item.buyPrice)}/${escapeHTML(item.unitLabel)}${item.packSize > 1 ? ` (${formatRupiah(Math.round(item.modalPerEcer))}/ecer)` : ''}`
+                : 'Harga beli belum diisi';
+
+            const li = document.createElement('li');
+            li.className = `global-result-card ${isCheapest ? 'is-cheapest' : ''}`.trim();
+            li.onclick = () => openFromGlobalSearch(item.listId, item.originalIndex);
+
+            li.innerHTML = `
+                <div class="global-result-top">
+                    <span class="global-store-badge">${escapeHTML(item.listName)} • ${item.listDate}</span>
+                    ${isCheapest ? `<span class="cheapest-pill">Termurah</span>` : ''}
+                </div>
+                <div class="global-result-body">
+                    <div class="global-result-info">
+                        <span class="global-item-name">${escapeHTML(item.text)}</span>
+                        <span class="global-item-sub">${item.qty} ${escapeHTML(item.unitLabel)}${packInfo}</span>
+                        <span class="global-item-sub">${modalLine}</span>
+                    </div>
+                    <div class="global-result-price">
+                        ${item.buyPrice > 0
+                            ? `<span class="global-ecer-label">Harga Eceran</span><span class="global-ecer-val">${formatRupiah(item.retailPrice)}<small style="font-size:11px;font-weight:500;">${ecerUnit}</small></span>`
+                            : `<span class="global-no-price">Belum ada harga</span>`
+                        }
+                    </div>
+                </div>
+            `;
+            globalSearchResults.appendChild(li);
+        });
+    };
+
+    window.openFromGlobalSearch = (listId, itemIndex) => {
+        const targetList = appData.find(l => l.id === listId);
+        const targetItem = targetList && targetList.items[itemIndex] ? targetList.items[itemIndex] : null;
+
+        globalSearchView.style.display = 'none';
+        openList(listId);
+
+        // Langsung saring produk tersebut di halaman daftar agar tidak perlu scroll mencari lagi
+        if (targetItem) {
+            filterQuery = targetItem.text;
+            searchItemsInput.value = targetItem.text;
+            searchBarContainer.style.display = 'flex';
+            renderDetailList();
+        }
+    };
+
+    openGlobalSearchBtn.addEventListener('click', openGlobalSearchView);
+    globalSearchBackBtn.addEventListener('click', () => closeGlobalSearchView(false));
+    globalSearchInput.addEventListener('input', (e) => renderGlobalSearch(e.target.value));
+    globalSearchClearBtn.addEventListener('click', () => {
+        globalSearchInput.value = '';
+        renderGlobalSearch('');
+        globalSearchInput.focus();
     });
 
     // --- ENGINES: BOTTOM TOAST NOTIFICATION ---

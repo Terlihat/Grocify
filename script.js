@@ -1285,7 +1285,7 @@ document.addEventListener('DOMContentLoaded', () => {
         globalSearchResults.innerHTML = '';
 
         if (!query) {
-            globalSearchResults.innerHTML = `<li style="text-align:center; color: var(--text-secondary); margin-top: 36px; font-size: 13.5px; line-height: 1.5;">Ketik nama produk (misal: <strong>Teh Kotak</strong>) untuk melihat perbandingan harga eceran dari semua daftar belanja Anda.</li>`;
+            globalSearchResults.innerHTML = `<li style="text-align:center; color: var(--text-secondary); margin-top: 36px; font-size: 13.5px; line-height: 1.5;">Ketik nama produk (misal: <strong>Susu Beruang</strong>) untuk melihat perbandingan harga eceran dari semua daftar belanja Anda.</li>`;
             return;
         }
 

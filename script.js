@@ -390,15 +390,17 @@ document.addEventListener('DOMContentLoaded', () => {
     // --- DASHBOARD RENDERING ---
     const renderDashboard = () => {
         listsContainer.innerHTML = '';
-        if(appData.length === 0) {
+        if (appData.length === 0) {
             listsContainer.innerHTML = `<p style="text-align:center; color: var(--text-secondary); margin-top: 40px; font-size: 14px;">Belum ada daftar belanja. Buat satu di atas!</p>`;
             return;
         }
 
         appData.forEach(list => {
-            let totalItems = list.items.length;
-            let completedItems = list.items.filter(i => i.completed).length;
-            let totalBudget = list.items.reduce((acc, curr) => acc + ((parseInt(curr.price) || 0) * (parseInt(curr.qty) || 1)), 0);
+            const activeItems = list.items.filter(i => getItemStatus(i) !== 'crossed');
+            const crossedItems = list.items.length - activeItems.length;
+            const totalItems = activeItems.length;
+            const completedItems = activeItems.filter(i => getItemStatus(i) === 'checked').length;
+            const totalBudget = activeItems.reduce((acc, curr) => acc + ((parseInt(curr.price) || 0) * (parseInt(curr.qty) || 1)), 0);
 
             const card = document.createElement('div');
             card.className = 'list-card';
@@ -412,6 +414,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 <div class="list-card-stats">
                     <div class="stat-item">${ICONS.box} ${completedItems}/${totalItems} Selesai</div>
                     <div class="stat-item">${ICONS.wallet} ${formatRupiah(totalBudget)}</div>
+                    ${crossedItems > 0 ? `<div class="stat-item stat-crossed">${ICONS.x} ${crossedItems} Dicoret</div>` : ''}
                 </div>
                 <div class="list-card-actions">
                     <button class="btn-open" onclick="openList('${list.id}')">Buka Daftar</button>
@@ -1093,15 +1096,23 @@ document.addEventListener('DOMContentLoaded', () => {
 
         retailListEl.innerHTML = '';
 
-        if (currentList.items.length === 0) {
+        const activeItems = currentList.items
+            .map((item, index) => ({ ...item, originalIndex: index }))
+            .filter(item => getItemStatus(item) !== 'crossed');
+        const crossedCount = currentList.items.length - activeItems.length;
+
+        if (activeItems.length === 0) {
             retailTotalItemsEl.textContent = '0 Item';
             retailTotalModalEl.textContent = 'Rp 0';
             retailEstProfitEl.textContent = 'Rp 0';
-            retailListEl.innerHTML = `<p style="text-align:center; color: var(--text-secondary); margin-top: 40px; font-size: 13.5px;">Belum ada barang di daftar ini.</p>`;
+            const emptyMsg = currentList.items.length === 0
+                ? 'Belum ada barang di daftar ini.'
+                : `Semua barang (${crossedCount}) sedang dicoret dan tidak dihitung.`;
+            retailListEl.innerHTML = `<p style="text-align:center; color: var(--text-secondary); margin-top: 40px; font-size: 13.5px;">${emptyMsg}</p>`;
             return;
         }
 
-        currentList.items.forEach((item, index) => {
+        activeItems.forEach((item) => {
             const buyPrice = parseInt(item.price) || 0;
             const qty = parseInt(item.qty) || 1;
             const packSize = Math.max(1, parseInt(item.packSize) || 1);
@@ -1121,7 +1132,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     <div class="retail-card-bottom">
                         <div class="retail-no-price">
                             <span>Harga beli belum diisi</span>
-                            <button class="btn-set-price" onclick="quickSetRetailPrice(${index})">Isi Harga</button>
+                            <button class="btn-set-price" onclick="quickSetRetailPrice(${item.originalIndex})">Isi Harga</button>
                         </div>
                     </div>
                 `;
@@ -1147,7 +1158,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         <div class="retail-cost-info">
                             <span class="retail-cost-line">Modal: <strong>${formatRupiah(buyPrice)}</strong>/${escapeHTML(unitLabel)}</span>
                             ${packSize > 1 ? `<span class="retail-cost-line">Modal ecer: <strong>${formatRupiah(Math.round(modalPerEcer))}</strong></span>` : ''}
-                            <button type="button" class="pack-size-btn" onclick="editItemPackSize(${index})">
+                            <button type="button" class="pack-size-btn" onclick="editItemPackSize(${item.originalIndex})">
                                 ${ICONS.edit} Isi: ${packSize}
                             </button>
                         </div>
@@ -1163,7 +1174,14 @@ document.addEventListener('DOMContentLoaded', () => {
             retailListEl.appendChild(li);
         });
 
-        retailTotalItemsEl.textContent = `${currentList.items.length} Jenis (${totalUnitQty})`;
+        if (crossedCount > 0) {
+            const infoLi = document.createElement('li');
+            infoLi.style.cssText = 'list-style:none; text-align:center; color: var(--text-secondary); font-size: 12px; padding: 6px 4px 12px;';
+            infoLi.textContent = `${crossedCount} barang yang dicoret tidak ikut dihitung.`;
+            retailListEl.appendChild(infoLi);
+        }
+
+        retailTotalItemsEl.textContent = `${activeItems.length} Jenis (${totalUnitQty})`;
         retailTotalModalEl.textContent = formatRupiah(totalModalAll);
         retailEstProfitEl.textContent = '+' + formatRupiah(Math.round(totalProfitAll));
     };
@@ -1336,16 +1354,20 @@ document.addEventListener('DOMContentLoaded', () => {
                 items: Array.isArray(list.items)
                     ? list.items
                         .filter(item => item && typeof item === 'object' && String(item.text || '').trim() !== '')
-                        .map(item => ({
-                            text: String(item.text).trim(),
-                            completed: Boolean(item.completed),
-                            category: categories.includes(item.category) ? item.category : 'Umum',
-                            price: Math.max(0, parseInt(item.price) || 0),
-                            qty: Math.max(1, parseInt(item.qty) || 1),
-                            unit: String(item.unit || 'Pcs'),
-                            note: String(item.note || '').trim(),
-                            packSize: Math.max(1, parseInt(item.packSize) || 1)
-                        }))
+                        .map(item => {
+                            const status = getItemStatus(item);
+                            return {
+                                text: String(item.text).trim(),
+                                completed: status === 'checked',
+                                status: status,
+                                category: categories.includes(item.category) ? item.category : 'Umum',
+                                price: Math.max(0, parseInt(item.price) || 0),
+                                qty: Math.max(1, parseInt(item.qty) || 1),
+                                unit: String(item.unit || 'Pcs'),
+                                note: String(item.note || '').trim(),
+                                packSize: Math.max(1, parseInt(item.packSize) || 1)
+                            };
+                        })
                     : []
             }));
     };
@@ -1496,9 +1518,11 @@ document.addEventListener('DOMContentLoaded', () => {
                             applyTheme(payload.theme);
                         }
                         if (payload.retailSettings && typeof payload.retailSettings === 'object') {
+                            const validSteps = [500, 1000, 2000];
+                            const parsedStep = parseInt(payload.retailSettings.roundStep);
                             retailSettings = {
                                 profitPercent: payload.retailSettings.profitPercent ?? 20,
-                                roundStep: parseInt(payload.retailSettings.roundStep) || 500
+                                roundStep: validSteps.includes(parsedStep) ? parsedStep : 500
                             };
                             saveRetailSettings();
                         }

@@ -524,7 +524,7 @@ document.addEventListener('DOMContentLoaded', () => {
             return; 
         }
 
-        let waText = `*Daftar: ${listToShare.name}* 🛒\n_Dibuat: ${formatDate(listToShare.id)}_\n\n`;
+        let waText = `*Daftar: ${listToShare.name}*\n_Dibuat: ${formatDate(listToShare.id)}_\n\n`;
         let totalAnggaran = 0;
         let totalDibeli = 0;
         
@@ -551,7 +551,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (catItems.length > 0) {
                 waText += `*_${category}_*\n`;
                 catItems.forEach((item) => {
-                    const statusIcon = item.status === 'checked' ? '✅' : item.status === 'crossed' ? '❌' : '⏳';
+                    const statusIcon = item.status === 'checked' ? '✅' : item.status === 'crossed' ? '❌' : '';
                     const priceText = item.price > 0 ? ` - ${formatRupiah(item.price * item.qty)}` : '';
                     const noteText = item.note ? ` [${item.note}]` : '';
                     const lineContent = `${item.text.trim()} (${item.qty} ${item.unit || 'Pcs'})${noteText}${priceText}`;

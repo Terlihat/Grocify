@@ -1670,7 +1670,7 @@ document.addEventListener('DOMContentLoaded', () => {
             {
                 inputType: 'number',
                 defaultValue: currentLimit > 0 ? String(currentLimit) : '',
-                placeholder: 'Contoh: 1500000'
+                placeholder: 'Contoh: 100.000'
             }
         );
 

@@ -70,6 +70,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const retailView = document.getElementById('retail-view');
     const retailTriggerBtn = document.getElementById('retail-trigger-btn');
     const optRetailCalc = document.getElementById('opt-retail-calc');
+    const optMoveCrossed = document.getElementById('opt-move-crossed');
+    const moveCrossedBadge = document.getElementById('move-crossed-badge');
     const retailBackBtn = document.getElementById('retail-back-btn');
     const retailListSubtitle = document.getElementById('retail-list-subtitle');
     const retailProfitInput = document.getElementById('retail-profit-input');
@@ -596,6 +598,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         totalPriceEl.textContent = formatRupiah(totalAnggaran);
         completedPriceEl.textContent = formatRupiah(totalDibeli);
+        updateMoveCrossedBadge();
 
         const itemsWithIndex = currentList.items.map((item, index) => ({
             ...item,
@@ -1257,6 +1260,110 @@ document.addEventListener('DOMContentLoaded', () => {
             renderRetailView();
         });
     });
+
+    // --- PINDAHKAN BARANG DICORET (✕) KE DAFTAR BARU ---
+    const updateMoveCrossedBadge = () => {
+        if (!moveCrossedBadge) return;
+        const currentList = appData.find(l => l.id === currentListId);
+        if (!currentList) {
+            moveCrossedBadge.style.display = 'none';
+            return;
+        }
+
+        const crossedCount = currentList.items.filter(item => getItemStatus(item) === 'crossed').length;
+        if (crossedCount > 0) {
+            moveCrossedBadge.textContent = crossedCount;
+            moveCrossedBadge.style.display = 'inline-flex';
+        } else {
+            moveCrossedBadge.style.display = 'none';
+        }
+    };
+
+    const moveCrossedItemsToNewList = async () => {
+        const currentList = appData.find(l => l.id === currentListId);
+        if (!currentList) return;
+
+        const crossedItems = currentList.items.filter(item => getItemStatus(item) === 'crossed');
+
+        if (crossedItems.length === 0) {
+            await showAlert(
+                'Tidak Ada Barang Dicoret',
+                'Belum ada barang bertanda silang (✕) di daftar ini untuk dipindahkan.'
+            );
+            return;
+        }
+
+        const defaultNewName = `${currentList.name} (Susulan)`;
+        const inputName = await showPrompt(
+            'Pindahkan Barang Dicoret',
+            `Ditemukan ${crossedItems.length} barang bertanda silang (✕). Masukkan nama daftar baru (barang akan dipindahkan dan statusnya direset ke belum dibeli):`,
+            {
+                inputType: 'text',
+                defaultValue: defaultNewName,
+                placeholder: 'Contoh: Toko Fatma / Belanja Susulan'
+            }
+        );
+
+        if (inputName === null) return; // Pengguna menekan Batal
+
+        const newListName = inputName.trim();
+        if (!newListName) {
+            await showAlert('Nama Daftar Kosong', 'Masukkan nama daftar baru terlebih dahulu.');
+            return;
+        }
+
+        // Salin semua detail barang (kategori, qty, satuan, harga, isi kemasan, catatan) dengan status bersih
+        const movedItems = crossedItems.map(item => ({
+            text: item.text,
+            completed: false,
+            status: 'pending',
+            category: item.category || 'Umum',
+            price: parseInt(item.price) || 0,
+            qty: parseInt(item.qty) || 1,
+            unit: item.unit || 'Pcs',
+            note: item.note || '',
+            packSize: Math.max(1, parseInt(item.packSize) || 1)
+        }));
+
+        const newListId = Date.now().toString();
+        appData.unshift({
+            id: newListId,
+            name: newListName,
+            items: movedItems
+        });
+
+        // Hapus barang yang sudah dipindahkan dari daftar saat ini
+        currentList.items = currentList.items.filter(item => getItemStatus(item) !== 'crossed');
+
+        saveAppData();
+        renderDetailList();
+        renderDashboard();
+        showToast(`${movedItems.length} barang dipindahkan ke "${newListName}"!`);
+
+        // Tawarkan untuk langsung membuka daftar baru (tanpa menumpuk riwayat tombol Back)
+        const openNow = await showConfirm(
+            'Berhasil Dipindahkan',
+            `${movedItems.length} barang telah dipindahkan ke daftar "${newListName}". Ingin langsung membuka daftar baru tersebut?`,
+            'Buka Daftar Baru',
+            false
+        );
+
+        if (openNow) {
+            currentListId = newListId;
+            currentListTitle.textContent = newListName;
+            filterQuery = '';
+            if (searchItemsInput) searchItemsInput.value = '';
+            if (searchBarContainer) searchBarContainer.style.display = 'none';
+            renderDetailList();
+        }
+    };
+
+    if (optMoveCrossed) {
+        optMoveCrossed.addEventListener('click', () => {
+            closeBottomSheet();
+            moveCrossedItemsToNewList();
+        });
+    }
 
     // --- PENCARIAN PRODUK GLOBAL & REKOMENDASI HARGA ECERAN TERMURAH ---
     const openGlobalSearchView = () => {

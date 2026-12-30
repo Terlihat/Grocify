@@ -1470,7 +1470,8 @@ document.addEventListener('DOMContentLoaded', () => {
             qty: parseInt(item.qty) || 1,
             unit: item.unit || 'Pcs',
             note: item.note || '',
-            packSize: Math.max(1, parseInt(item.packSize) || 1)
+            packSize: Math.max(1, parseInt(item.packSize) || 1),
+            sellPrice: Math.max(0, parseInt(item.sellPrice, 10) || 0)
         }));
 
         const newListId = Date.now().toString();
@@ -1559,7 +1560,7 @@ document.addEventListener('DOMContentLoaded', () => {
             qty: parseInt(item.qty) || 1,
             unit: item.unit || 'Pcs',
             note: item.note || '',
-            packSize: Math.max(1, parseInt(item.packSize) || 1)
+            packSize: Math.max(1, parseInt(item.packSize) || 1),
             sellPrice: Math.max(0, parseInt(item.sellPrice, 10) || 0)
         }));
 
@@ -2195,7 +2196,7 @@ document.addEventListener('DOMContentLoaded', () => {
                                 qty: Math.max(1, parseInt(item.qty) || 1),
                                 unit: String(item.unit || 'Pcs'),
                                 note: String(item.note || '').trim(),
-                                packSize: Math.max(1, parseInt(item.packSize) || 1)
+                                packSize: Math.max(1, parseInt(item.packSize) || 1),
                                 sellPrice: Math.max(0, parseInt(item.sellPrice, 10) || 0)
                             };
                         })

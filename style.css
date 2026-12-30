@@ -241,12 +241,24 @@ body {
 }
 
 /* --- COMPACT DETAIL VIEW STYLES --- */
-#detail-view.view-section { padding-bottom: 0px; } 
+#detail-view.view-section {
+    padding-bottom: 0px;
+    overflow: hidden;
+    overflow: clip;
+}
+
 .detail-header-compact {
     padding: 14px 16px;
     background-color: var(--surface-color);
     border-bottom: 1px solid var(--border-light);
     flex-shrink: 0;
+    position: sticky;
+    top: 0;
+    z-index: 20;
+}
+
+.detail-main-compact {
+    min-height: 0;
 }
 
 .detail-top {

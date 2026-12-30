@@ -170,22 +170,40 @@ document.addEventListener('DOMContentLoaded', () => {
 
             modalOverlay.classList.add('show');
 
+            let focusTimer = null;
             if (isPromptLike) {
                 const targetInput = (type === 'edit-item') ? modalInputSecondary : modalInput;
-                targetInput.focus();
-                setTimeout(() => {
-                    targetInput.focus();
+                targetInput.focus({ preventScroll: true });
+                focusTimer = setTimeout(() => {
+                    targetInput.focus({ preventScroll: true });
                     if (targetInput.value !== '') targetInput.select();
                 }, 60);
             }
 
             const finish = (result) => {
+                if (focusTimer) clearTimeout(focusTimer);
+                modalInput.blur();
+                modalInputSecondary.blur();
                 modalOverlay.classList.remove('show');
                 modalConfirmBtn.removeEventListener('click', onConfirm);
                 modalCancelBtn.removeEventListener('click', onCancel);
                 modalOverlay.removeEventListener('click', onOverlayClick);
                 modalInput.removeEventListener('keydown', onKeyDown1);
                 modalInputSecondary.removeEventListener('keydown', onKeyDown2);
+
+                if (isPromptLike) {
+                    const resetScroll = () => {
+                        window.scrollTo(0, 0);
+                        document.documentElement.scrollTop = 0;
+                        document.body.scrollTop = 0;
+                        const detailEl = document.getElementById('detail-view');
+                        if (detailEl) detailEl.scrollTop = 0;
+                    };
+                    resetScroll();
+                    requestAnimationFrame(resetScroll);
+                    setTimeout(resetScroll, 200);
+                }
+
                 resolve(result);
             };
 
@@ -213,7 +231,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const onKeyDown1 = (e) => {
                 if (e.key === 'Enter') {
                     e.preventDefault();
-                    if (type === 'edit-item') modalInputSecondary.focus();
+                    if (type === 'edit-item') modalInputSecondary.focus({ preventScroll: true });
                     else onConfirm();
                 }
             };
@@ -254,7 +272,7 @@ document.addEventListener('DOMContentLoaded', () => {
             placeholder: 'Masukkan nama barang...',
             label2: 'Harga Satuan (Rp)',
             defaultValue2: currentPrice > 0 ? currentPrice : '',
-            placeholder2: 'Contoh: 15000 (kosongkan jika Rp 0)',
+            placeholder2: 'Contoh: 15.000',
             confirmText: 'Simpan'
         });
     };
@@ -1049,7 +1067,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const inputPrice = await showPrompt(
             'Edit Harga Barang',
             `Masukkan harga satuan baru (Rp) untuk ${checkedItems.length} item yang dicentang:`,
-            { inputType: 'number', placeholder: 'Contoh: 15000' }
+            { inputType: 'number', placeholder: 'Contoh: 15.000' }
         );
         if (inputPrice !== null) {
             const newPrice = parseInt(inputPrice) || 0;
@@ -1318,7 +1336,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const inputVal = await showPrompt(
             'Isi Harga Beli',
             `Masukkan harga modal per ${item.unit || 'Pcs'} untuk "${item.text}":`,
-            { inputType: 'number', placeholder: 'Contoh: 25000' }
+            { inputType: 'number', placeholder: 'Contoh: 25.000' }
         );
 
         if (inputVal !== null) {
@@ -1602,6 +1620,45 @@ document.addEventListener('DOMContentLoaded', () => {
         `;
     };
 
+    const resetMobileViewportScroll = () => {
+        if (document.activeElement && typeof document.activeElement.blur === 'function') {
+            document.activeElement.blur();
+        }
+        const detailEl = document.getElementById('detail-view');
+        const appContainerEl = document.querySelector('.app-container');
+
+        const fixScroll = () => {
+            window.scrollTo(0, 0);
+            document.documentElement.scrollTop = 0;
+            document.body.scrollTop = 0;
+            if (detailEl) detailEl.scrollTop = 0;
+            if (appContainerEl && detailEl && detailEl.offsetParent !== null) {
+                appContainerEl.scrollTop = 0;
+            }
+        };
+
+        fixScroll();
+        requestAnimationFrame(fixScroll);
+        setTimeout(fixScroll, 150);
+        setTimeout(fixScroll, 350);
+    };
+
+    if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', () => {
+            const detailEl = document.getElementById('detail-view');
+            if (!detailEl || detailEl.offsetParent === null) return;
+
+            detailEl.scrollTop = 0;
+            const active = document.activeElement;
+            const isTypingInBottomBar = active && active.closest && active.closest('.input-area');
+            if (!isTypingInBottomBar) {
+                window.scrollTo(0, 0);
+                document.documentElement.scrollTop = 0;
+                document.body.scrollTop = 0;
+            }
+        });
+    }
+
     const editListBudgetLimit = async () => {
         const currentList = appData.find(l => l.id === currentListId);
         if (!currentList) return;
@@ -1613,7 +1670,49 @@ document.addEventListener('DOMContentLoaded', () => {
             {
                 inputType: 'number',
                 defaultValue: currentLimit > 0 ? String(currentLimit) : '',
-                placeholder: 'Contoh: 1500000'
+                placeholder: 'Contoh: 100.000'
+            }
+        );
+
+        resetMobileViewportScroll();
+
+        if (inputVal === null) return; // Pengguna menekan Batal
+
+        const cleaned = String(inputVal).replace(/[^\d]/g, '');
+        const newLimit = cleaned === '' ? 0 : (parseInt(cleaned, 10) || 0);
+
+        currentList.budgetLimit = newLimit;
+        saveAppData();
+        renderDetailList();
+        renderDashboard();
+        resetMobileViewportScroll();
+
+        showToast(
+            newLimit > 0
+                ? `Target modal diatur ke ${formatRupiah(newLimit)}`
+                : 'Target modal dihapus.'
+        );
+    };
+
+    if (optBudgetLimit) {
+        optBudgetLimit.addEventListener('click', () => {
+            closeBottomSheet();
+            setTimeout(() => editListBudgetLimit(), 150);
+        });
+    }
+
+    const editListBudgetLimit = async () => {
+        const currentList = appData.find(l => l.id === currentListId);
+        if (!currentList) return;
+
+        const currentLimit = Math.max(0, parseInt(currentList.budgetLimit, 10) || 0);
+        const inputVal = await showPrompt(
+            'Target Modal / Anggaran',
+            `Masukkan batas modal belanja untuk "${currentList.name}" (isi 0 atau kosongkan untuk menghapus batas):`,
+            {
+                inputType: 'number',
+                defaultValue: currentLimit > 0 ? String(currentLimit) : '',
+                placeholder: 'Contoh: 100.000'
             }
         );
 

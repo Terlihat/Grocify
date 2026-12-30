@@ -2231,18 +2231,29 @@ document.addEventListener('DOMContentLoaded', () => {
     let isGDriveRestoring = false;
 
     // Helper struktur cadangan bersama (dipakai oleh Backup Lokal & Google Drive)
-    const buildBackupPayload = (timestamp = Date.now()) => ({
-        app: 'Smart Grocify',
-        schemaVersion: 1,
-        exportedAt: timestamp,
-        data: {
-            appData: normalizeAppData(appData),
-            itemHistory: itemHistory,
-            memo: localStorage.getItem('grocify_memo') || '',
-            theme: localStorage.getItem('grocify_theme') || 'default',
-            retailSettings: retailSettings
-        }
-    });
+    const buildBackupPayload = (timestamp = Date.now()) => {
+        const storedMarginRaw = localStorage.getItem('smartGrocifySellMargin');
+        const storedMarginNum = storedMarginRaw !== null ? parseFloat(storedMarginRaw) : NaN;
+        const resolvedSellMargin = (Number.isFinite(storedMarginNum) && storedMarginNum >= 0)
+            ? storedMarginNum
+            : (Number.isFinite(defaultSellMargin) ? Math.max(0, defaultSellMargin) : 20);
+
+        return {
+            app: 'Smart Grocify',
+            schemaVersion: 2,
+            exportedAt: timestamp,
+            data: {
+                appData: normalizeAppData(appData),
+                itemHistory: itemHistory,
+                memo: localStorage.getItem('grocify_memo') || '',
+                theme: localStorage.getItem('grocify_theme') || 'default',
+                retailSettings: retailSettings,
+                sellPriceSettings: {
+                    defaultMargin: resolvedSellMargin
+                }
+            }
+        };
+    };
 
     // Helper pemulihan bersama (dipakai oleh Pemulihan Lokal & Google Drive)
     const applyBackupData = async (parsed, mode) => {
@@ -2289,8 +2300,16 @@ document.addEventListener('DOMContentLoaded', () => {
                 };
                 saveRetailSettings();
             }
+            if (payload.sellPriceSettings && typeof payload.sellPriceSettings === 'object') {
+                const parsedMargin = parseFloat(payload.sellPriceSettings.defaultMargin);
+                if (Number.isFinite(parsedMargin) && parsedMargin >= 0) {
+                    defaultSellMargin = parsedMargin;
+                    localStorage.setItem('smartGrocifySellMargin', String(defaultSellMargin));
+                }
+            }
 
             renderDashboard();
+            if (currentListId) renderDetailList();
             updateBackupSummaryUI();
             showToast('Seluruh data berhasil dipulihkan!');
             return true;
@@ -2332,7 +2351,17 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
             }
 
+            if (payload.sellPriceSettings && typeof payload.sellPriceSettings === 'object') {
+                const hasLocalMargin = localStorage.getItem('smartGrocifySellMargin') !== null;
+                const parsedMargin = parseFloat(payload.sellPriceSettings.defaultMargin);
+                if (!hasLocalMargin && Number.isFinite(parsedMargin) && parsedMargin >= 0) {
+                    defaultSellMargin = parsedMargin;
+                    localStorage.setItem('smartGrocifySellMargin', String(defaultSellMargin));
+                }
+            }
+
             renderDashboard();
+            if (currentListId) renderDetailList();
             updateBackupSummaryUI();
             showToast(
                 addedCount > 0

@@ -435,7 +435,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const totalItems = activeItems.length;
             const completedItems = activeItems.filter(i => getItemStatus(i) === 'checked').length;
             const totalBudget = activeItems.reduce((acc, curr) => acc + ((parseInt(curr.price) || 0) * (parseInt(curr.qty) || 1)), 0);
-            const budgetInfo = getBudgetState(totalBudget, parseInt(list.budgetLimit, 10) || 0);
+            const budgetInfo = isSellPriceMode ? null : getBudgetState(totalBudget, parseInt(list.budgetLimit, 10) || 0);
             const budgetMiniHTML = budgetInfo ? `
                 <div class="card-budget-mini">
                     <div class="card-budget-mini-meta">
@@ -459,7 +459,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 </div>
                 <div class="list-card-stats">
                     <div class="stat-item">${ICONS.box} ${completedItems}/${totalItems} Selesai</div>
-                    <div class="stat-item">${ICONS.wallet} ${formatRupiah(totalBudget)}</div>
+                    <div class="stat-item">${ICONS.wallet} ${isSellPriceMode ? '••••••' : formatRupiah(totalBudget)}</div>
                     ${crossedItems > 0 ? `<div class="stat-item stat-crossed">${ICONS.x} ${crossedItems} Dicoret</div>` : ''}
                 </div>
                 ${budgetMiniHTML}
@@ -694,12 +694,18 @@ document.addEventListener('DOMContentLoaded', () => {
             if (status === 'checked') totalDibeli += subTotal;
         });
 
-        totalPriceEl.textContent = formatRupiah(totalAnggaran);
-        completedPriceEl.textContent = formatRupiah(totalDibeli);
+        if (isSellPriceMode) {
+            totalPriceEl.textContent = '••••••';
+            completedPriceEl.textContent = '••••••';
+            if (budgetProgressContainer) budgetProgressContainer.style.display = 'none';
+        } else {
+            totalPriceEl.textContent = formatRupiah(totalAnggaran);
+            completedPriceEl.textContent = formatRupiah(totalDibeli);
+            renderBudgetProgress(currentList, totalAnggaran);
+        }
         updateMoveCrossedBadge();
-        renderBudgetProgress(currentList, totalAnggaran);
 
-        const prevPriceMap = buildPreviousPriceMap(currentList.id);
+        const prevPriceMap = isSellPriceMode ? null : buildPreviousPriceMap(currentList.id);
 
         const itemsWithIndex = currentList.items.map((item, index) => ({
             ...item,
@@ -709,12 +715,18 @@ document.addEventListener('DOMContentLoaded', () => {
             originalIndex: index
         }));
 
-        const filteredItems = itemsWithIndex.filter(item => 
-            item.text.toLowerCase().includes(filterQuery.toLowerCase())
-        );
+        const filteredItems = itemsWithIndex.filter(item => {
+            if (isSellPriceMode && getItemStatus(item) === 'crossed') return false;
+            return item.text.toLowerCase().includes(filterQuery.toLowerCase());
+        });
 
         if (filteredItems.length === 0) {
-            shoppingList.innerHTML = `<p style="text-align:center; color: var(--text-secondary); margin-top: 32px; font-size: 13.5px;">${filterQuery ? 'Barang tidak ditemukan.' : 'Daftar masih kosong. Tambah barang di bawah!'}</p>`;
+            const emptyMsg = filterQuery
+                ? 'Barang tidak ditemukan.'
+                : (isSellPriceMode
+                    ? 'Belum ada barang aktif untuk dicek harganya.'
+                    : 'Daftar masih kosong. Tambah barang di bawah!');
+            shoppingList.innerHTML = `<p style="text-align:center; color: var(--text-secondary); margin-top: 32px; font-size: 13.5px;">${emptyMsg}</p>`;
             return;
         }
 
@@ -728,6 +740,35 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 catItems.forEach(item => {
                     const status = getItemStatus(item);
+
+                    if (isSellPriceMode) {
+                        const sellInfo = getItemSellingInfo(item);
+                        const unitLabel = escapeHTML(item.unit || 'Pcs');
+                        const li = document.createElement('li');
+                        li.className = 'list-item sell-mode-item';
+                        li.setAttribute('onclick', `editItemSellPrice(${item.originalIndex})`);
+
+                        li.innerHTML = `
+                            <div class="sell-item-left">
+                                <span class="item-text">${escapeHTML(item.text)}</span>
+                                <span class="sell-item-meta">Satuan: ${unitLabel}${item.note ? ` • ${escapeHTML(item.note)}` : ''}</span>
+                            </div>
+                            <div class="sell-item-price-box">
+                                ${sellInfo.mainSellPrice > 0
+                                    ? `<span class="sell-price-main">${formatRupiah(sellInfo.mainSellPrice)}/${unitLabel}</span>`
+                                    : `<span class="sell-price-main is-empty">Belum diatur</span>`
+                                }
+                                ${sellInfo.retailSellPrice > 0
+                                    ? `<span class="sell-price-sub">Eceran ~${formatRupiah(sellInfo.retailSellPrice)}/pcs (isi ${sellInfo.packSize})</span>`
+                                    : ''
+                                }
+                                ${sellInfo.isCustom ? `<span class="sell-price-tag">Harga Tetap</span>` : ''}
+                            </div>
+                        `;
+                        shoppingList.appendChild(li);
+                        return;
+                    }
+
                     const li = document.createElement('li');
                     li.className = `list-item ${status === 'checked' ? 'completed' : status === 'crossed' ? 'crossed' : ''}`.trim();
                     const displayPrice = item.price > 0 ? formatRupiah(item.price * item.qty) : '';
@@ -1519,6 +1560,7 @@ document.addEventListener('DOMContentLoaded', () => {
             unit: item.unit || 'Pcs',
             note: item.note || '',
             packSize: Math.max(1, parseInt(item.packSize) || 1)
+            sellPrice: Math.max(0, parseInt(item.sellPrice, 10) || 0)
         }));
 
         const newListId = Date.now().toString();
@@ -1703,6 +1745,155 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (budgetProgressContainer) {
         budgetProgressContainer.addEventListener('click', editListBudgetLimit);
+    }
+
+    // --- MODE CEK HARGA JUAL (TANPA MODAL) ---
+    const optSellPriceMode = document.getElementById('opt-sell-price-mode');
+    const optSellPriceLabel = document.getElementById('opt-sell-price-label');
+    const sellModeBanner = document.getElementById('sell-mode-banner');
+
+    let isSellPriceMode = localStorage.getItem('smartGrocifySellMode') === 'true';
+    let defaultSellMargin = Math.max(0, parseFloat(localStorage.getItem('smartGrocifySellMargin')) || 20);
+
+    const roundSellingPrice = (amount) => {
+        if (!amount || amount <= 0) return 0;
+        const step = amount < 1000 ? 100 : 500;
+        return Math.ceil(amount / step) * step;
+    };
+
+    const getItemSellingInfo = (item) => {
+        const customSell = Math.max(0, parseInt(item.sellPrice, 10) || 0);
+        const modalPrice = Math.max(0, parseInt(item.price, 10) || 0);
+        const packSize = Math.max(1, parseInt(item.packSize, 10) || 1);
+
+        let mainSellPrice = 0;
+        let isCustom = false;
+
+        if (customSell > 0) {
+            mainSellPrice = customSell;
+            isCustom = true;
+        } else if (modalPrice > 0) {
+            mainSellPrice = roundSellingPrice(modalPrice * (1 + (defaultSellMargin / 100)));
+        }
+
+        const retailSellPrice = (packSize > 1 && mainSellPrice > 0)
+            ? roundSellingPrice(mainSellPrice / packSize)
+            : 0;
+
+        return { mainSellPrice, retailSellPrice, packSize, isCustom };
+    };
+
+    const syncSellPriceModeUI = () => {
+        document.body.classList.toggle('sell-price-mode', isSellPriceMode);
+
+        if (optSellPriceLabel) {
+            optSellPriceLabel.textContent = isSellPriceMode
+                ? 'Matikan mode cek harga jual'
+                : 'Mode cek harga jual';
+        }
+
+        if (sellModeBanner) {
+            if (!isSellPriceMode) {
+                sellModeBanner.style.display = 'none';
+                sellModeBanner.innerHTML = '';
+            } else {
+                sellModeBanner.style.display = 'flex';
+                sellModeBanner.innerHTML = `
+                    <div class="sell-mode-banner-info">
+                        <span class="sell-mode-banner-title">Mode Cek Harga Jual</span>
+                        <span class="sell-mode-banner-sub">Harga modal disembunyikan • Ketuk barang untuk ubah</span>
+                    </div>
+                    <div class="sell-mode-banner-actions">
+                        <button type="button" class="btn-sell-banner" id="btn-sell-margin">Margin</button>
+                        <button type="button" class="btn-sell-banner is-exit" id="btn-sell-exit">Keluar</button>
+                    </div>
+                `;
+
+                const btnMargin = document.getElementById('btn-sell-margin');
+                const btnExit = document.getElementById('btn-sell-exit');
+                if (btnMargin) btnMargin.addEventListener('click', editDefaultSellMargin);
+                if (btnExit) btnExit.addEventListener('click', toggleSellPriceMode);
+            }
+        }
+    };
+
+    const toggleSellPriceMode = () => {
+        isSellPriceMode = !isSellPriceMode;
+        localStorage.setItem('smartGrocifySellMode', String(isSellPriceMode));
+        syncSellPriceModeUI();
+        renderDetailList();
+        renderDashboard();
+        showToast(
+            isSellPriceMode
+                ? 'Mode Cek Harga Jual aktif (modal disembunyikan).'
+                : 'Kembali ke mode belanja normal.'
+        );
+    };
+
+    const editDefaultSellMargin = async () => {
+        const inputVal = await showPrompt(
+            'Persentase Margin Bawaan (%)',
+            'Masukkan persentase keuntungan otomatis untuk barang yang belum diberi harga jual khusus:',
+            {
+                inputType: 'number',
+                defaultValue: String(defaultSellMargin),
+                placeholder: 'Contoh: 20'
+            }
+        );
+
+        resetMobileViewportScroll();
+        if (inputVal === null) return;
+
+        const parsed = parseFloat(String(inputVal).replace(',', '.'));
+        if (isNaN(parsed) || parsed < 0) {
+            showToast('Masukkan angka persentase yang valid.');
+            return;
+        }
+
+        defaultSellMargin = parsed;
+        localStorage.setItem('smartGrocifySellMargin', String(defaultSellMargin));
+        renderDetailList();
+        showToast(`Margin bawaan diatur ke ${defaultSellMargin}%`);
+    };
+
+    window.editItemSellPrice = async (index) => {
+        const currentList = appData.find(l => l.id === currentListId);
+        if (!currentList || !currentList.items[index]) return;
+
+        const item = currentList.items[index];
+        const currentCustom = Math.max(0, parseInt(item.sellPrice, 10) || 0);
+        const unitLabel = item.unit || 'Pcs';
+
+        const inputVal = await showPrompt(
+            `Harga Jual • ${item.text}`,
+            `Masukkan harga jual tetap per ${unitLabel} (isi 0 atau kosongkan untuk ikut hitungan margin otomatis):`,
+            {
+                inputType: 'number',
+                defaultValue: currentCustom > 0 ? String(currentCustom) : '',
+                placeholder: 'Contoh: 15000'
+            }
+        );
+
+        resetMobileViewportScroll();
+        if (inputVal === null) return;
+
+        const cleaned = String(inputVal).replace(/[^\d]/g, '');
+        item.sellPrice = cleaned === '' ? 0 : (parseInt(cleaned, 10) || 0);
+
+        saveAppData();
+        renderDetailList();
+        showToast(
+            item.sellPrice > 0
+                ? `Harga jual ${item.text} diatur ke ${formatRupiah(item.sellPrice)}`
+                : `Harga jual ${item.text} kembali ikut margin otomatis.`
+        );
+    };
+
+    if (optSellPriceMode) {
+        optSellPriceMode.addEventListener('click', () => {
+            closeBottomSheet();
+            toggleSellPriceMode();
+        });
     }
 
     // --- PENCARIAN PRODUK GLOBAL & REKOMENDASI HARGA ECERAN TERMURAH ---
@@ -2005,6 +2196,7 @@ document.addEventListener('DOMContentLoaded', () => {
                                 unit: String(item.unit || 'Pcs'),
                                 note: String(item.note || '').trim(),
                                 packSize: Math.max(1, parseInt(item.packSize) || 1)
+                                sellPrice: Math.max(0, parseInt(item.sellPrice, 10) || 0)
                             };
                         })
                     : []
@@ -2564,5 +2756,6 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
+    syncSellPriceModeUI();
     renderDashboard();
 });

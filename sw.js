@@ -1,5 +1,5 @@
 // Setiap kali Anda mengunggah pembaruan kode, cukup naikkan angka versi ini (misal: v10 -> v11)
-const CACHE_NAME = 'grocify-v24';
+const CACHE_NAME = 'grocify-v25';
 
 const CORE_ASSETS = [
     './',

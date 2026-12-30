@@ -1577,9 +1577,17 @@ document.addEventListener('DOMContentLoaded', () => {
     const btnImportMerge = document.getElementById('btn-import-merge');
     const btnImportReplace = document.getElementById('btn-import-replace');
     const backupFileInput = document.getElementById('backup-file-input');
+
     const gdriveBackupBtn = document.getElementById('gdrive-backup-btn');
+    const gdriveRestoreBtn = document.getElementById('gdrive-restore-btn');
+    const gdriveRestoreOverlay = document.getElementById('gdrive-restore-overlay');
+    const gdriveRestoreSheet = document.getElementById('gdrive-restore-sheet');
+    const closeGDriveRestoreBtn = document.getElementById('close-gdrive-restore-sheet');
+    const refreshGDriveListBtn = document.getElementById('refresh-gdrive-list');
+    const gdriveFilesContainer = document.getElementById('gdrive-files-container');
 
     let pendingRestoreMode = 'merge'; // 'merge' | 'replace'
+    let isGDriveRestoring = false;
 
     // Helper struktur cadangan bersama (dipakai oleh Backup Lokal & Google Drive)
     const buildBackupPayload = (timestamp = Date.now()) => ({
@@ -1594,6 +1602,105 @@ document.addEventListener('DOMContentLoaded', () => {
             retailSettings: retailSettings
         }
     });
+
+    // Helper pemulihan bersama (dipakai oleh Pemulihan Lokal & Google Drive)
+    const applyBackupData = async (parsed, mode) => {
+        const payload = parsed && parsed.data ? parsed.data : parsed;
+
+        if (!payload || !Array.isArray(payload.appData)) {
+            await showAlert('File Tidak Valid', 'File yang dipilih bukan cadangan Smart Grocify yang sah.');
+            return false;
+        }
+
+        const incomingLists = normalizeAppData(payload.appData);
+        const incomingItemsCount = incomingLists.reduce((acc, l) => acc + l.items.length, 0);
+        const backupDateLabel = parsed.exportedAt ? formatDate(parsed.exportedAt) : '-';
+
+        if (mode === 'replace') {
+            const confirmed = await showConfirm(
+                'Timpa Semua Data?',
+                `File cadangan (${backupDateLabel}) berisi ${incomingLists.length} daftar dan ${incomingItemsCount} barang. Seluruh data saat ini akan diganti.`,
+                'Ya, Pulihkan',
+                true
+            );
+            if (!confirmed) return false;
+
+            appData = incomingLists;
+            saveAppData();
+
+            if (Array.isArray(payload.itemHistory)) {
+                itemHistory = payload.itemHistory.filter(h => typeof h === 'string' && h.trim() !== '');
+                localStorage.setItem('grocify_history', JSON.stringify(itemHistory));
+            }
+            if (typeof payload.memo === 'string') {
+                localStorage.setItem('grocify_memo', payload.memo);
+                if (memoTextarea) memoTextarea.value = payload.memo;
+            }
+            if (typeof payload.theme === 'string' && themeColors[payload.theme]) {
+                applyTheme(payload.theme);
+            }
+            if (payload.retailSettings && typeof payload.retailSettings === 'object') {
+                const validSteps = [500, 1000, 2000];
+                const parsedStep = parseInt(payload.retailSettings.roundStep);
+                retailSettings = {
+                    profitPercent: payload.retailSettings.profitPercent ?? 20,
+                    roundStep: validSteps.includes(parsedStep) ? parsedStep : 500
+                };
+                saveRetailSettings();
+            }
+
+            renderDashboard();
+            updateBackupSummaryUI();
+            showToast('Seluruh data berhasil dipulihkan!');
+            return true;
+        } else {
+            const confirmed = await showConfirm(
+                'Gabungkan Data Cadangan?',
+                `File cadangan (${backupDateLabel}) berisi ${incomingLists.length} daftar (${incomingItemsCount} barang). Daftar baru akan ditambahkan tanpa menghapus data saat ini.`,
+                'Gabungkan',
+                false
+            );
+            if (!confirmed) return false;
+
+            const existingIds = new Set(appData.map(l => l.id));
+            let addedCount = 0;
+
+            incomingLists.forEach(list => {
+                if (!existingIds.has(list.id)) {
+                    appData.push(list);
+                    existingIds.add(list.id);
+                    addedCount++;
+                }
+            });
+
+            // Urutkan daftar terbaru di atas berdasarkan timestamp id
+            appData.sort((a, b) => (parseInt(b.id) || 0) - (parseInt(a.id) || 0));
+            saveAppData();
+
+            if (Array.isArray(payload.itemHistory)) {
+                payload.itemHistory.forEach(h => {
+                    if (typeof h === 'string') saveToHistory(h);
+                });
+            }
+
+            if (typeof payload.memo === 'string' && payload.memo.trim() !== '') {
+                const currentMemo = (localStorage.getItem('grocify_memo') || '').trim();
+                if (currentMemo === '') {
+                    localStorage.setItem('grocify_memo', payload.memo);
+                    if (memoTextarea) memoTextarea.value = payload.memo;
+                }
+            }
+
+            renderDashboard();
+            updateBackupSummaryUI();
+            showToast(
+                addedCount > 0
+                    ? `${addedCount} daftar baru berhasil digabungkan!`
+                    : 'Semua daftar dari cadangan sudah ada di perangkat ini.'
+            );
+            return true;
+        }
+    };
 
     const updateBackupSummaryUI = () => {
         const totalLists = appData.length;
@@ -1618,9 +1725,22 @@ document.addEventListener('DOMContentLoaded', () => {
         if (backupSheet) backupSheet.classList.remove('show');
     };
 
+    const openGDriveRestoreSheet = () => {
+        if (gdriveRestoreOverlay) gdriveRestoreOverlay.classList.add('show');
+        if (gdriveRestoreSheet) gdriveRestoreSheet.classList.add('show');
+    };
+
+    const closeGDriveRestoreSheet = () => {
+        if (gdriveRestoreOverlay) gdriveRestoreOverlay.classList.remove('show');
+        if (gdriveRestoreSheet) gdriveRestoreSheet.classList.remove('show');
+    };
+
     if (backupTriggerBtn) backupTriggerBtn.addEventListener('click', openBackupSheet);
     if (backupSheetOverlay) backupSheetOverlay.addEventListener('click', closeBackupSheet);
     if (closeBackupSheetBtn) closeBackupSheetBtn.addEventListener('click', closeBackupSheet);
+
+    if (gdriveRestoreOverlay) gdriveRestoreOverlay.addEventListener('click', closeGDriveRestoreSheet);
+    if (closeGDriveRestoreBtn) closeGDriveRestoreBtn.addEventListener('click', closeGDriveRestoreSheet);
 
     // 1. EKSPOR / CADANGKAN DATA KE FILE .JSON LOKAL
     if (btnExportBackup) {
@@ -1648,14 +1768,19 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    // 1B. CADANGKAN LANGSUNG KE GOOGLE DRIVE
+    // 1B. INTEGRASI GOOGLE DRIVE (CADANGKAN & PULIHKAN)
     const GDRIVE_CLIENT_ID = '92734378879-82qg726lp53bt84qg54l433m2ht46a77.apps.googleusercontent.com';
-    const GDRIVE_FOLDER_NAME = 'Grocify Backup'; // Ubah nama folder jika diinginkan
+    const GDRIVE_FOLDER_NAME = 'Grocify Backup';
     const GDRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
 
     let gdriveTokenClient = null;
     let gdriveAccessToken = null;
     let gdriveTokenExpiry = 0;
+
+    const resetGDriveToken = () => {
+        gdriveAccessToken = null;
+        gdriveTokenExpiry = 0;
+    };
 
     const requestGDriveToken = () => {
         return new Promise((resolve, reject) => {
@@ -1690,7 +1815,7 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     };
 
-    const getOrCreateDriveFolder = async (token, folderName) => {
+    const findDriveFolderId = async (token, folderName) => {
         const safeName = folderName.replace(/'/g, "\\'");
         const query = encodeURIComponent(`name='${safeName}' and mimeType='application/vnd.google-apps.folder' and trashed=false`);
 
@@ -1698,16 +1823,18 @@ document.addEventListener('DOMContentLoaded', () => {
             headers: { Authorization: `Bearer ${token}` }
         });
         if (searchRes.status === 401) {
-            gdriveAccessToken = null;
-            gdriveTokenExpiry = 0;
+            resetGDriveToken();
             throw new Error('Sesi Google kedaluwarsa. Silakan tekan tombol lagi untuk masuk ulang.');
         }
         if (!searchRes.ok) throw new Error('Gagal memeriksa folder di Google Drive.');
 
         const searchData = await searchRes.json();
-        if (searchData.files && searchData.files.length > 0) {
-            return searchData.files[0].id;
-        }
+        return (searchData.files && searchData.files.length > 0) ? searchData.files[0].id : null;
+    };
+
+    const getOrCreateDriveFolder = async (token, folderName) => {
+        const existingId = await findDriveFolderId(token, folderName);
+        if (existingId) return existingId;
 
         const createRes = await fetch('https://www.googleapis.com/drive/v3/files', {
             method: 'POST',
@@ -1744,22 +1871,66 @@ document.addEventListener('DOMContentLoaded', () => {
         });
 
         if (uploadRes.status === 401) {
-            gdriveAccessToken = null;
-            gdriveTokenExpiry = 0;
+            resetGDriveToken();
             throw new Error('Sesi Google kedaluwarsa. Silakan coba lagi.');
         }
         if (!uploadRes.ok) throw new Error('Gagal mengunggah file cadangan ke Google Drive.');
         return await uploadRes.json();
     };
 
+    const listDriveBackupFiles = async (token, folderId) => {
+        const query = encodeURIComponent(`'${folderId}' in parents and trashed=false and (mimeType='application/json' or name contains '.json')`);
+        const url = `https://www.googleapis.com/drive/v3/files?q=${query}&orderBy=modifiedTime desc&pageSize=25&fields=files(id,name,modifiedTime,size)&spaces=drive`;
+
+        const res = await fetch(url, {
+            headers: { Authorization: `Bearer ${token}` }
+        });
+        if (res.status === 401) {
+            resetGDriveToken();
+            throw new Error('Sesi Google kedaluwarsa. Silakan coba lagi.');
+        }
+        if (!res.ok) throw new Error('Gagal memuat daftar cadangan dari Google Drive.');
+
+        const data = await res.json();
+        return Array.isArray(data.files) ? data.files : [];
+    };
+
+    const downloadDriveBackupFile = async (token, fileId) => {
+        const res = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media`, {
+            headers: { Authorization: `Bearer ${token}` }
+        });
+        if (res.status === 401) {
+            resetGDriveToken();
+            throw new Error('Sesi Google kedaluwarsa. Silakan coba lagi.');
+        }
+        if (!res.ok) throw new Error('Gagal mengunduh file cadangan dari Google Drive.');
+
+        return await res.json();
+    };
+
+    const formatDriveDateTime = (isoString) => {
+        if (!isoString) return '-';
+        const d = new Date(isoString);
+        if (Number.isNaN(d.getTime())) return '-';
+        return d.toLocaleString('id-ID', {
+            day: '2-digit',
+            month: 'short',
+            year: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit'
+        });
+    };
+
+    const formatFileSize = (bytes) => {
+        const num = parseInt(bytes, 10);
+        if (!num || num <= 0) return '';
+        if (num < 1024) return `${num} B`;
+        return `${(num / 1024).toFixed(1)} KB`;
+    };
+
     const backupToGoogleDrive = async () => {
         if (!navigator.onLine) {
             await showAlert('Tidak Ada Koneksi', 'Hubungkan perangkat ke internet terlebih dahulu untuk mencadangkan ke Google Drive.');
-            return;
-        }
-
-        if (GDRIVE_CLIENT_ID.includes('TEMPEL_CLIENT_ID')) {
-            await showAlert('Konfigurasi Belum Diisi', 'Masukkan Google OAuth Client ID Anda terlebih dahulu pada variabel GDRIVE_CLIENT_ID di script.js.');
             return;
         }
 
@@ -1801,11 +1972,114 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     };
 
+    const handleRestoreDriveFile = async (file, mode, triggerBtn) => {
+        if (isGDriveRestoring) return;
+        if (!navigator.onLine) {
+            await showAlert('Tidak Ada Koneksi', 'Hubungkan perangkat ke internet untuk mengunduh file cadangan.');
+            return;
+        }
+
+        isGDriveRestoring = true;
+        const originalText = triggerBtn.textContent;
+        triggerBtn.disabled = true;
+        triggerBtn.textContent = 'Memuat...';
+
+        try {
+            const token = await requestGDriveToken();
+            const parsed = await downloadDriveBackupFile(token, file.id);
+
+            closeGDriveRestoreSheet();
+            await applyBackupData(parsed, mode);
+        } catch (err) {
+            await showAlert('Gagal Memulihkan', err.message || 'File cadangan tidak dapat diunduh atau format JSON rusak.');
+        } finally {
+            isGDriveRestoring = false;
+            triggerBtn.disabled = false;
+            triggerBtn.textContent = originalText;
+        }
+    };
+
+    const loadGDriveBackupList = async () => {
+        if (!navigator.onLine) {
+            await showAlert('Tidak Ada Koneksi', 'Hubungkan perangkat ke internet terlebih dahulu untuk mengakses Google Drive.');
+            return;
+        }
+
+        closeBackupSheet();
+        openGDriveRestoreSheet();
+        gdriveFilesContainer.innerHTML = `<div class="gdrive-state-msg">Memuat daftar cadangan dari Google Drive...</div>`;
+
+        try {
+            const token = await requestGDriveToken();
+            const folderId = await findDriveFolderId(token, GDRIVE_FOLDER_NAME);
+
+            if (!folderId) {
+                gdriveFilesContainer.innerHTML = `<div class="gdrive-state-msg">Folder <strong>${escapeHTML(GDRIVE_FOLDER_NAME)}</strong> belum ditemukan.<br>Lakukan pencadangan ke Google Drive terlebih dahulu.</div>`;
+                return;
+            }
+
+            const files = await listDriveBackupFiles(token, folderId);
+
+            if (files.length === 0) {
+                gdriveFilesContainer.innerHTML = `<div class="gdrive-state-msg">Belum ada file cadangan (.json) di folder <strong>${escapeHTML(GDRIVE_FOLDER_NAME)}</strong>.</div>`;
+                return;
+            }
+
+            gdriveFilesContainer.innerHTML = '';
+
+            files.forEach(file => {
+                const sizeText = formatFileSize(file.size);
+                const metaText = `${formatDriveDateTime(file.modifiedTime)}${sizeText ? ` • ${sizeText}` : ''}`;
+
+                const card = document.createElement('div');
+                card.className = 'gdrive-file-card';
+
+                const infoEl = document.createElement('div');
+                infoEl.className = 'gdrive-file-info';
+                infoEl.innerHTML = `
+                    <span class="gdrive-file-name">${escapeHTML(file.name)}</span>
+                    <span class="gdrive-file-meta">${metaText}</span>
+                `;
+
+                const actionsEl = document.createElement('div');
+                actionsEl.className = 'gdrive-file-actions';
+
+                const btnMerge = document.createElement('button');
+                btnMerge.type = 'button';
+                btnMerge.className = 'btn-gdrive-restore-mode merge';
+                btnMerge.textContent = 'Gabungkan';
+                btnMerge.addEventListener('click', () => handleRestoreDriveFile(file, 'merge', btnMerge));
+
+                const btnReplace = document.createElement('button');
+                btnReplace.type = 'button';
+                btnReplace.className = 'btn-gdrive-restore-mode replace';
+                btnReplace.textContent = 'Timpa Semua';
+                btnReplace.addEventListener('click', () => handleRestoreDriveFile(file, 'replace', btnReplace));
+
+                actionsEl.appendChild(btnMerge);
+                actionsEl.appendChild(btnReplace);
+                card.appendChild(infoEl);
+                card.appendChild(actionsEl);
+                gdriveFilesContainer.appendChild(card);
+            });
+        } catch (err) {
+            gdriveFilesContainer.innerHTML = `<div class="gdrive-state-msg">${escapeHTML(err.message || 'Gagal memuat file dari Google Drive.')}</div>`;
+        }
+    };
+
     if (gdriveBackupBtn) {
         gdriveBackupBtn.addEventListener('click', backupToGoogleDrive);
     }
 
-    // 2. PICU PILIH FILE CADANGAN
+    if (gdriveRestoreBtn) {
+        gdriveRestoreBtn.addEventListener('click', loadGDriveBackupList);
+    }
+
+    if (refreshGDriveListBtn) {
+        refreshGDriveListBtn.addEventListener('click', loadGDriveBackupList);
+    }
+
+    // 2. PICU PILIH FILE CADANGAN LOKAL
     if (btnImportMerge && backupFileInput) {
         btnImportMerge.addEventListener('click', () => {
             pendingRestoreMode = 'merge';
@@ -1822,7 +2096,7 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    // 3. PROSES PEMULIHAN FILE .JSON
+    // 3. PROSES PEMULIHAN FILE .JSON LOKAL
     if (backupFileInput) {
         backupFileInput.addEventListener('change', (e) => {
             const file = e.target.files && e.target.files[0];
@@ -1832,99 +2106,8 @@ document.addEventListener('DOMContentLoaded', () => {
             reader.onload = async (event) => {
                 try {
                     const parsed = JSON.parse(event.target.result);
-                    const payload = parsed && parsed.data ? parsed.data : parsed;
-
-                    if (!payload || !Array.isArray(payload.appData)) {
-                        await showAlert('File Tidak Valid', 'File yang dipilih bukan cadangan Smart Grocify yang sah.');
-                        return;
-                    }
-
-                    const incomingLists = normalizeAppData(payload.appData);
-                    const incomingItemsCount = incomingLists.reduce((acc, l) => acc + l.items.length, 0);
-                    const backupDateLabel = parsed.exportedAt ? formatDate(parsed.exportedAt) : '-';
-
                     closeBackupSheet();
-
-                    if (pendingRestoreMode === 'replace') {
-                        const confirmed = await showConfirm(
-                            'Timpa Semua Data?',
-                            `File cadangan (${backupDateLabel}) berisi ${incomingLists.length} daftar dan ${incomingItemsCount} barang. Seluruh data saat ini akan diganti.`,
-                            'Ya, Pulihkan',
-                            true
-                        );
-                        if (!confirmed) return;
-
-                        appData = incomingLists;
-                        saveAppData();
-
-                        if (Array.isArray(payload.itemHistory)) {
-                            itemHistory = payload.itemHistory.filter(h => typeof h === 'string' && h.trim() !== '');
-                            localStorage.setItem('grocify_history', JSON.stringify(itemHistory));
-                        }
-                        if (typeof payload.memo === 'string') {
-                            localStorage.setItem('grocify_memo', payload.memo);
-                            if (memoTextarea) memoTextarea.value = payload.memo;
-                        }
-                        if (typeof payload.theme === 'string' && themeColors[payload.theme]) {
-                            applyTheme(payload.theme);
-                        }
-                        if (payload.retailSettings && typeof payload.retailSettings === 'object') {
-                            const validSteps = [500, 1000, 2000];
-                            const parsedStep = parseInt(payload.retailSettings.roundStep);
-                            retailSettings = {
-                                profitPercent: payload.retailSettings.profitPercent ?? 20,
-                                roundStep: validSteps.includes(parsedStep) ? parsedStep : 500
-                            };
-                            saveRetailSettings();
-                        }
-
-                        renderDashboard();
-                        showToast('Seluruh data berhasil dipulihkan!');
-                    } else {
-                        const confirmed = await showConfirm(
-                            'Gabungkan Data Cadangan?',
-                            `File cadangan (${backupDateLabel}) berisi ${incomingLists.length} daftar (${incomingItemsCount} barang). Daftar baru akan ditambahkan tanpa menghapus data saat ini.`,
-                            'Gabungkan',
-                            false
-                        );
-                        if (!confirmed) return;
-
-                        const existingIds = new Set(appData.map(l => l.id));
-                        let addedCount = 0;
-
-                        incomingLists.forEach(list => {
-                            if (!existingIds.has(list.id)) {
-                                appData.push(list);
-                                existingIds.add(list.id);
-                                addedCount++;
-                            }
-                        });
-
-                        // Urutkan daftar terbaru di atas berdasarkan timestamp id
-                        appData.sort((a, b) => (parseInt(b.id) || 0) - (parseInt(a.id) || 0));
-                        saveAppData();
-
-                        if (Array.isArray(payload.itemHistory)) {
-                            payload.itemHistory.forEach(h => {
-                                if (typeof h === 'string') saveToHistory(h);
-                            });
-                        }
-
-                        if (typeof payload.memo === 'string' && payload.memo.trim() !== '') {
-                            const currentMemo = (localStorage.getItem('grocify_memo') || '').trim();
-                            if (currentMemo === '') {
-                                localStorage.setItem('grocify_memo', payload.memo);
-                                if (memoTextarea) memoTextarea.value = payload.memo;
-                            }
-                        }
-
-                        renderDashboard();
-                        showToast(
-                            addedCount > 0
-                                ? `${addedCount} daftar baru berhasil digabungkan!`
-                                : 'Semua daftar dari cadangan sudah ada di perangkat ini.'
-                        );
-                    }
+                    await applyBackupData(parsed, pendingRestoreMode);
                 } catch (err) {
                     await showAlert('Gagal Membaca File', 'Format file JSON rusak atau tidak dapat dibaca.');
                 }

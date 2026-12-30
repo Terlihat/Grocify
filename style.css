@@ -210,7 +210,7 @@ body {
 }
 .btn-open:active { background-color: var(--primary-color); color: #fff; }
 
-.btn-share-list, .btn-delete-list {
+.btn-duplicate-list, .btn-share-list, .btn-delete-list {
     width: 42px;
     height: 40px;
     display: flex;
@@ -219,12 +219,26 @@ body {
     background-color: transparent;
     border-radius: 10px;
     cursor: pointer;
+    flex-shrink: 0;
     transition: all 0.2s;
 }
-.btn-share-list { color: var(--primary-color); border: 1px solid var(--border-color); }
-.btn-share-list:active { background-color: var(--btn-active); }
-.btn-delete-list { color: var(--danger-color); border: 1px solid var(--border-color); }
-.btn-delete-list:active { background-color: rgba(255, 82, 82, 0.12); border-color: var(--danger-color); }
+
+.btn-duplicate-list, .btn-share-list {
+    color: var(--primary-color);
+    border: 1px solid var(--border-color);
+}
+.btn-duplicate-list:active, .btn-share-list:active {
+    background-color: var(--btn-active);
+}
+
+.btn-delete-list {
+    color: var(--danger-color);
+    border: 1px solid var(--border-color);
+}
+.btn-delete-list:active {
+    background-color: rgba(255, 82, 82, 0.12);
+    border-color: var(--danger-color);
+}
 
 /* --- COMPACT DETAIL VIEW STYLES --- */
 #detail-view.view-section { padding-bottom: 0px; } 

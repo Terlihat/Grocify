@@ -2,6 +2,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // --- SVG ICONS LIBRARY ---
     const ICONS = {
         edit: `<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>`,
+        copy: `<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>`,
         note: `<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M13 8H7"/><path d="M17 12H7"/></svg>`,
         calendar: `<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg>`,
         box: `<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>`,
@@ -72,6 +73,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const optRetailCalc = document.getElementById('opt-retail-calc');
     const optMoveCrossed = document.getElementById('opt-move-crossed');
     const moveCrossedBadge = document.getElementById('move-crossed-badge');
+    const optDuplicateList = document.getElementById('opt-duplicate-list');
     const retailBackBtn = document.getElementById('retail-back-btn');
     const retailListSubtitle = document.getElementById('retail-list-subtitle');
     const retailProfitInput = document.getElementById('retail-profit-input');
@@ -430,6 +432,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 </div>
                 <div class="list-card-actions">
                     <button class="btn-open" onclick="openList('${list.id}')">Buka Daftar</button>
+                    <button class="btn-duplicate-list" onclick="duplicateList('${list.id}', event)" aria-label="Duplikat daftar" title="Duplikat daftar (Restok)">${ICONS.copy}</button>
                     <button class="btn-share-list" onclick="shareList('${list.id}')" aria-label="Bagikan">${ICONS.whatsapp}</button>
                     <button class="btn-delete-list" onclick="deleteList('${list.id}')" aria-label="Hapus">${ICONS.trash}</button>
                 </div>
@@ -1362,6 +1365,98 @@ document.addEventListener('DOMContentLoaded', () => {
         optMoveCrossed.addEventListener('click', () => {
             closeBottomSheet();
             moveCrossedItemsToNewList();
+        });
+    }
+
+    // --- DUPLIKAT DAFTAR (RESTOK RUTIN) ---
+    const duplicateShoppingList = async (listId, fromDetailView = false) => {
+        const sourceList = appData.find(l => String(l.id) === String(listId));
+        if (!sourceList) return;
+
+        if (!sourceList.items || sourceList.items.length === 0) {
+            await showAlert(
+                'Daftar Masih Kosong',
+                'Belum ada barang di dalam daftar ini untuk diduplikat.'
+            );
+            return;
+        }
+
+        // Hapus akhiran tanggal lama (DD/MM) jika ada agar nama tidak menumpuk saat restok berulang
+        const baseName = sourceList.name.replace(/\s*\(\d{2}\/\d{2}\)$/, '').trim();
+        const now = new Date();
+        const dateShort = `${String(now.getDate()).padStart(2, '0')}/${String(now.getMonth() + 1).padStart(2, '0')}`;
+        const defaultNewName = `${baseName} (${dateShort})`;
+
+        const inputName = await showPrompt(
+            'Duplikat Daftar (Restok)',
+            `Salin ${sourceList.items.length} barang dari "${sourceList.name}" ke daftar baru (status centang & silang otomatis direset, harga terakhir & isi kemasan tetap tersimpan):`,
+            {
+                inputType: 'text',
+                defaultValue: defaultNewName,
+                placeholder: 'Contoh: Toko Arya (Restok)'
+            }
+        );
+
+        if (inputName === null) return; // Pengguna menekan Batal
+
+        const newListName = inputName.trim();
+        if (!newListName) {
+            await showAlert('Nama Daftar Kosong', 'Masukkan nama untuk daftar baru terlebih dahulu.');
+            return;
+        }
+
+        const clonedItems = sourceList.items.map(item => ({
+            text: item.text,
+            completed: false,
+            status: 'pending',
+            category: item.category || 'Umum',
+            price: parseInt(item.price) || 0,
+            qty: parseInt(item.qty) || 1,
+            unit: item.unit || 'Pcs',
+            note: item.note || '',
+            packSize: Math.max(1, parseInt(item.packSize) || 1)
+        }));
+
+        const newListId = Date.now().toString();
+        appData.unshift({
+            id: newListId,
+            name: newListName,
+            items: clonedItems
+        });
+
+        saveAppData();
+        renderDashboard();
+        showToast(`Daftar "${newListName}" berhasil dibuat!`);
+
+        if (fromDetailView) {
+            const openNow = await showConfirm(
+                'Daftar Berhasil Diduplikat',
+                `Daftar "${newListName}" (${clonedItems.length} barang) siap digunakan. Ingin langsung membukanya sekarang?`,
+                'Buka Daftar Baru',
+                false
+            );
+
+            if (openNow) {
+                currentListId = newListId;
+                currentListTitle.textContent = newListName;
+                filterQuery = '';
+                if (searchItemsInput) searchItemsInput.value = '';
+                if (searchBarContainer) searchBarContainer.style.display = 'none';
+                renderDetailList();
+            }
+        }
+    };
+
+    // Disiapkan agar bisa juga dipanggil dari tombol ikon di kartu Dashboard
+    window.duplicateList = (listId, event) => {
+        if (event) event.stopPropagation();
+        duplicateShoppingList(listId, false);
+    };
+
+    if (optDuplicateList) {
+        optDuplicateList.addEventListener('click', () => {
+            closeBottomSheet();
+            duplicateShoppingList(currentListId, true);
         });
     }
 

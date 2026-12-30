@@ -584,6 +584,68 @@ document.addEventListener('DOMContentLoaded', () => {
         return ICONS.catUmum;
     };
 
+    // --- INDIKATOR NAIK / TURUN HARGA BELI ---
+    const normalizePriceKey = (text, unit) => {
+        const cleanText = String(text || '').trim().toLowerCase().replace(/\s+/g, ' ');
+        const cleanUnit = String(unit || 'Pcs').trim().toLowerCase();
+        return `${cleanText}||${cleanUnit}`;
+    };
+
+    const buildPreviousPriceMap = (targetListId) => {
+        const targetTs = parseInt(targetListId, 10) || 0;
+        const priceMap = new Map();
+
+        const olderLists = appData
+            .filter(l => String(l.id) !== String(targetListId) && (parseInt(l.id, 10) || 0) < targetTs)
+            .sort((a, b) => (parseInt(b.id, 10) || 0) - (parseInt(a.id, 10) || 0));
+
+        for (const list of olderLists) {
+            if (!Array.isArray(list.items)) continue;
+            for (const item of list.items) {
+                const status = getItemStatus(item);
+                const price = parseInt(item.price, 10) || 0;
+                if (status === 'crossed' || price <= 0) continue;
+
+                const key = normalizePriceKey(item.text, item.unit);
+                if (!priceMap.has(key)) {
+                    priceMap.set(key, {
+                        price: price,
+                        listName: list.name,
+                        listId: list.id
+                    });
+                }
+            }
+        }
+        return priceMap;
+    };
+
+    const getPriceTrendBadgeHTML = (item, prevPriceMap) => {
+        if (getItemStatus(item) === 'crossed') return '';
+
+        const key = normalizePriceKey(item.text, item.unit);
+        const prev = prevPriceMap.get(key);
+        if (!prev) return '';
+
+        const currentPrice = parseInt(item.price, 10) || 0;
+        const unitLabel = escapeHTML(item.unit || 'Pcs');
+        const perUnitSuffix = (parseInt(item.qty, 10) || 1) > 1 ? `/${unitLabel}` : '';
+        const prevTooltip = `${formatRupiah(prev.price)}/${unitLabel} (${escapeHTML(prev.listName)})`;
+
+        if (currentPrice <= 0) {
+            return `<span class="price-trend-badge trend-ref" title="Belanja sebelumnya: ${prevTooltip}">Terakhir ${formatRupiah(prev.price)}${perUnitSuffix}</span>`;
+        }
+
+        const diff = currentPrice - prev.price;
+        if (diff > 0) {
+            return `<span class="price-trend-badge trend-up" title="Sebelumnya ${prevTooltip}">▲ Naik ${formatRupiah(diff)}${perUnitSuffix}</span>`;
+        }
+        if (diff < 0) {
+            return `<span class="price-trend-badge trend-down" title="Sebelumnya ${prevTooltip}">▼ Turun ${formatRupiah(Math.abs(diff))}${perUnitSuffix}</span>`;
+        }
+
+        return '';
+    };
+
     const renderDetailList = () => {
         const currentList = appData.find(l => l.id === currentListId);
         if (!currentList) return;
@@ -602,6 +664,8 @@ document.addEventListener('DOMContentLoaded', () => {
         totalPriceEl.textContent = formatRupiah(totalAnggaran);
         completedPriceEl.textContent = formatRupiah(totalDibeli);
         updateMoveCrossedBadge();
+
+        const prevPriceMap = buildPreviousPriceMap(currentList.id);
 
         const itemsWithIndex = currentList.items.map((item, index) => ({
             ...item,
@@ -633,6 +697,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     const li = document.createElement('li');
                     li.className = `list-item ${status === 'checked' ? 'completed' : status === 'crossed' ? 'crossed' : ''}`.trim();
                     const displayPrice = item.price > 0 ? formatRupiah(item.price * item.qty) : '';
+                    const priceTrendBadge = getPriceTrendBadgeHTML(item, prevPriceMap);
                     const checkboxIcon = status === 'checked' ? ICONS.check : status === 'crossed' ? ICONS.x : '';
 
                     li.innerHTML = `
@@ -640,7 +705,12 @@ document.addEventListener('DOMContentLoaded', () => {
                             <div class="checkbox">${checkboxIcon}</div>
                             <div class="item-info">
                                 <span class="item-text">${escapeHTML(item.text)}</span>
-                                ${displayPrice ? `<span class="item-price">${displayPrice}</span>` : ''}
+                                ${(displayPrice || priceTrendBadge) ? `
+                                    <div class="item-price-row">
+                                        ${displayPrice ? `<span class="item-price">${displayPrice}</span>` : ''}
+                                        ${priceTrendBadge}
+                                    </div>
+                                ` : ''}
                             </div>
                         </div>
                         <div class="item-right-controls">

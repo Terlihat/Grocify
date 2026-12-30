@@ -1880,3 +1880,160 @@ body {
     border: 1px solid var(--border-light);
     font-weight: 500;
 }
+
+/* --- TARGET MODAL / BATAS ANGGARAN PER DAFTAR --- */
+.budget-progress-container {
+    flex-shrink: 0;
+    margin: 10px 16px 4px;
+    padding: 11px 13px;
+    background-color: var(--surface-color);
+    border: 1px solid var(--border-color, var(--border-light));
+    border-radius: 12px;
+    cursor: pointer;
+    transition: border-color 0.2s, transform 0.12s;
+}
+
+.budget-progress-container:active {
+    transform: scale(0.99);
+}
+
+.budget-progress-container.is-warning {
+    border-color: rgba(245, 158, 11, 0.5);
+}
+
+.budget-progress-container.is-danger {
+    border-color: rgba(255, 82, 82, 0.55);
+}
+
+.budget-progress-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 7px;
+}
+
+.budget-progress-title {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.budget-progress-percent {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--primary-color);
+    flex-shrink: 0;
+}
+
+.budget-progress-container.is-warning .budget-progress-percent {
+    color: #f59e0b;
+}
+
+.budget-progress-container.is-danger .budget-progress-percent {
+    color: var(--danger-color);
+}
+
+.budget-progress-track {
+    width: 100%;
+    height: 7px;
+    background-color: var(--bg-color);
+    border-radius: 999px;
+    overflow: hidden;
+}
+
+.budget-progress-fill {
+    height: 100%;
+    width: 0%;
+    border-radius: 999px;
+    background-color: var(--primary-color);
+    transition: width 0.25s ease, background-color 0.25s ease;
+}
+
+.budget-progress-fill.is-warning {
+    background-color: #f59e0b;
+}
+
+.budget-progress-fill.is-danger {
+    background-color: var(--danger-color);
+}
+
+.budget-progress-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 6px;
+    font-size: 11.5px;
+    color: var(--text-secondary);
+}
+
+.budget-status-text {
+    min-width: 0;
+}
+
+.budget-status-text.is-warning {
+    color: #f59e0b;
+    font-weight: 600;
+}
+
+.budget-status-text.is-danger {
+    color: var(--danger-color);
+    font-weight: 600;
+}
+
+.budget-edit-hint {
+    font-size: 11px;
+    opacity: 0.75;
+    flex-shrink: 0;
+}
+
+/* Bilah mini di Kartu Dashboard (tampil hanya jika target modal diisi) */
+.card-budget-mini {
+    margin: 8px 0 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.card-budget-mini-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 11.5px;
+    color: var(--text-secondary);
+}
+
+.card-budget-mini-meta .is-warning {
+    color: #f59e0b;
+    font-weight: 600;
+}
+
+.card-budget-mini-meta .is-danger {
+    color: var(--danger-color);
+    font-weight: 600;
+}
+
+.card-budget-mini-track {
+    width: 100%;
+    height: 5px;
+    background-color: var(--bg-color);
+    border-radius: 999px;
+    overflow: hidden;
+}
+
+.card-budget-mini-fill {
+    height: 100%;
+    border-radius: 999px;
+    background-color: var(--primary-color);
+    transition: width 0.25s ease, background-color 0.25s ease;
+}
+
+.card-budget-mini-fill.is-warning {
+    background-color: #f59e0b;
+}
+
+.card-budget-mini-fill.is-danger {
+    background-color: var(--danger-color);
+}

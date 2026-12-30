@@ -74,6 +74,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const optMoveCrossed = document.getElementById('opt-move-crossed');
     const moveCrossedBadge = document.getElementById('move-crossed-badge');
     const optDuplicateList = document.getElementById('opt-duplicate-list');
+    const optBudgetLimit = document.getElementById('opt-budget-limit');
+    const budgetProgressContainer = document.getElementById('budget-progress-container');
     const retailBackBtn = document.getElementById('retail-back-btn');
     const retailListSubtitle = document.getElementById('retail-list-subtitle');
     const retailProfitInput = document.getElementById('retail-profit-input');
@@ -415,6 +417,18 @@ document.addEventListener('DOMContentLoaded', () => {
             const totalItems = activeItems.length;
             const completedItems = activeItems.filter(i => getItemStatus(i) === 'checked').length;
             const totalBudget = activeItems.reduce((acc, curr) => acc + ((parseInt(curr.price) || 0) * (parseInt(curr.qty) || 1)), 0);
+            const budgetInfo = getBudgetState(totalBudget, parseInt(list.budgetLimit, 10) || 0);
+            const budgetMiniHTML = budgetInfo ? `
+                <div class="card-budget-mini">
+                    <div class="card-budget-mini-meta">
+                        <span>Target ${formatRupiah(budgetInfo.limit)}</span>
+                        <span class="${budgetInfo.stateClass}">${budgetInfo.percentLabel}</span>
+                    </div>
+                    <div class="card-budget-mini-track">
+                        <div class="card-budget-mini-fill ${budgetInfo.stateClass}" style="width: ${budgetInfo.percentClamped}%;"></div>
+                    </div>
+                </div>
+            ` : '';
 
             const card = document.createElement('div');
             card.className = 'list-card';
@@ -430,6 +444,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     <div class="stat-item">${ICONS.wallet} ${formatRupiah(totalBudget)}</div>
                     ${crossedItems > 0 ? `<div class="stat-item stat-crossed">${ICONS.x} ${crossedItems} Dicoret</div>` : ''}
                 </div>
+                ${budgetMiniHTML}
                 <div class="list-card-actions">
                     <button class="btn-open" onclick="openList('${list.id}')">Buka Daftar</button>
                     <button class="btn-duplicate-list" onclick="duplicateList('${list.id}', event)" aria-label="Duplikat daftar" title="Duplikat daftar (Restok)">${ICONS.copy}</button>
@@ -664,6 +679,7 @@ document.addEventListener('DOMContentLoaded', () => {
         totalPriceEl.textContent = formatRupiah(totalAnggaran);
         completedPriceEl.textContent = formatRupiah(totalDibeli);
         updateMoveCrossedBadge();
+        renderBudgetProgress(currentList, totalAnggaran);
 
         const prevPriceMap = buildPreviousPriceMap(currentList.id);
 
@@ -1530,6 +1546,105 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
+    // --- TARGET MODAL / BATAS ANGGARAN PER DAFTAR ---
+    const getBudgetState = (totalActive, limit) => {
+        if (!limit || limit <= 0) return null;
+        const percentRaw = (totalActive / limit) * 100;
+        const percentClamped = Math.min(100, Math.max(0, percentRaw));
+        const diff = limit - totalActive;
+
+        let stateClass = '';
+        let statusText = `Sisa modal ${formatRupiah(diff)}`;
+
+        if (totalActive > limit) {
+            stateClass = 'is-danger';
+            statusText = `Melewati batas ${formatRupiah(Math.abs(diff))}`;
+        } else if (percentRaw >= 80) {
+            stateClass = 'is-warning';
+            statusText = `Hampir penuh • Sisa ${formatRupiah(diff)}`;
+        }
+
+        return {
+            limit,
+            percentRaw,
+            percentLabel: `${Math.round(percentRaw)}%`,
+            percentClamped,
+            stateClass,
+            statusText
+        };
+    };
+
+    const renderBudgetProgress = (currentList, totalAnggaran) => {
+        if (!budgetProgressContainer) return;
+
+        const limit = Math.max(0, parseInt(currentList && currentList.budgetLimit, 10) || 0);
+        if (limit <= 0) {
+            budgetProgressContainer.style.display = 'none';
+            budgetProgressContainer.innerHTML = '';
+            return;
+        }
+
+        const info = getBudgetState(totalAnggaran, limit);
+        budgetProgressContainer.className = `budget-progress-container ${info.stateClass}`.trim();
+        budgetProgressContainer.style.display = 'block';
+        budgetProgressContainer.innerHTML = `
+            <div class="budget-progress-header">
+                <span class="budget-progress-title">Target Modal: ${formatRupiah(info.limit)}</span>
+                <span class="budget-progress-percent">${info.percentLabel}</span>
+            </div>
+            <div class="budget-progress-track">
+                <div class="budget-progress-fill ${info.stateClass}" style="width: ${info.percentClamped}%;"></div>
+            </div>
+            <div class="budget-progress-footer">
+                <span class="budget-status-text ${info.stateClass}">${info.statusText}</span>
+                <span class="budget-edit-hint">Ketuk untuk ubah</span>
+            </div>
+        `;
+    };
+
+    const editListBudgetLimit = async () => {
+        const currentList = appData.find(l => l.id === currentListId);
+        if (!currentList) return;
+
+        const currentLimit = Math.max(0, parseInt(currentList.budgetLimit, 10) || 0);
+        const inputVal = await showPrompt(
+            'Target Modal / Anggaran',
+            `Masukkan batas modal belanja untuk "${currentList.name}" (isi 0 atau kosongkan untuk menghapus batas):`,
+            {
+                inputType: 'number',
+                defaultValue: currentLimit > 0 ? String(currentLimit) : '',
+                placeholder: 'Contoh: 1500000'
+            }
+        );
+
+        if (inputVal === null) return; // Pengguna menekan Batal
+
+        const cleaned = String(inputVal).replace(/[^\d]/g, '');
+        const newLimit = cleaned === '' ? 0 : (parseInt(cleaned, 10) || 0);
+
+        currentList.budgetLimit = newLimit;
+        saveAppData();
+        renderDetailList();
+        renderDashboard();
+
+        showToast(
+            newLimit > 0
+                ? `Target modal diatur ke ${formatRupiah(newLimit)}`
+                : 'Target modal dihapus.'
+        );
+    };
+
+    if (optBudgetLimit) {
+        optBudgetLimit.addEventListener('click', () => {
+            closeBottomSheet();
+            editListBudgetLimit();
+        });
+    }
+
+    if (budgetProgressContainer) {
+        budgetProgressContainer.addEventListener('click', editListBudgetLimit);
+    }
+
     // --- PENCARIAN PRODUK GLOBAL & REKOMENDASI HARGA ECERAN TERMURAH ---
     const openGlobalSearchView = () => {
         const profitPct = Math.max(0, parseFloat(retailSettings.profitPercent) || 0);
@@ -1814,6 +1929,7 @@ document.addEventListener('DOMContentLoaded', () => {
             .map((list, idx) => ({
                 id: String(list.id || (Date.now() + idx)),
                 name: String(list.name || 'Daftar Tanpa Nama').trim() || 'Daftar Tanpa Nama',
+                budgetLimit: Math.max(0, parseInt(list.budgetLimit, 10) || 0),
                 items: Array.isArray(list.items)
                     ? list.items
                         .filter(item => item && typeof item === 'object' && String(item.text || '').trim() !== '')

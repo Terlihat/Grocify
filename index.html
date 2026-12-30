@@ -27,9 +27,14 @@
                         </h1>
                         <p>Buku Catatan Belanja Anda</p>
                     </div>
-                    <button id="backup-trigger-btn" class="backup-trigger-btn" aria-label="Pencadangan Data" title="Cadangkan & Pulihkan Data">
-                        <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5V19A9 3 0 0 0 21 19V5"/><path d="M3 12A9 3 0 0 0 21 12"/></svg>
-                    </button>
+                    <div class="header-actions">
+                        <button type="button" id="open-global-search-btn" class="backup-trigger-btn" aria-label="Cari dan Bandingkan Harga" title="Cari & Bandingkan Harga">
+                            <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                        </button>
+                        <button type="button" id="backup-trigger-btn" class="backup-trigger-btn" aria-label="Pencadangan Data" title="Cadangkan & Pulihkan Data">
+                            <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5V19A9 3 0 0 0 21 19V5"/><path d="M3 12A9 3 0 0 0 21 12"/></svg>
+                        </button>
+                    </div>
                 </div>
                 <div class="new-list-area">
                     <input type="text" id="new-list-input" placeholder="Nama daftar baru" autocomplete="off">
@@ -38,12 +43,6 @@
                         Buat
                     </button>
                 </div>
-                <button type="button" id="open-global-search-btn" class="global-search-trigger">
-                    <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                        <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
-                    </svg>
-                    <span>Cari &amp; bandingkan harga</span>
-                </button>
             </header>
             
             <main id="lists-container" class="dashboard-main"></main>
@@ -387,7 +386,7 @@
                     <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 13v8"/><path d="m8 17 4-4 4 4"/><path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/></svg>
                     <div class="backup-btn-text">
                         <span>Cadangkan ke Google Drive</span>
-                        <small>Simpan langsung ke folder Smart Grocify Backup</small>
+                        <small>Simpan langsung ke folder Grocify Backup</small>
                     </div>
                 </button>
 

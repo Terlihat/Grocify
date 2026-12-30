@@ -1670,7 +1670,7 @@ document.addEventListener('DOMContentLoaded', () => {
             {
                 inputType: 'number',
                 defaultValue: currentLimit > 0 ? String(currentLimit) : '',
-                placeholder: 'Contoh: 100.000'
+                placeholder: 'Contoh: 1500000'
             }
         );
 
@@ -1698,45 +1698,6 @@ document.addEventListener('DOMContentLoaded', () => {
         optBudgetLimit.addEventListener('click', () => {
             closeBottomSheet();
             setTimeout(() => editListBudgetLimit(), 150);
-        });
-    }
-
-    const editListBudgetLimit = async () => {
-        const currentList = appData.find(l => l.id === currentListId);
-        if (!currentList) return;
-
-        const currentLimit = Math.max(0, parseInt(currentList.budgetLimit, 10) || 0);
-        const inputVal = await showPrompt(
-            'Target Modal / Anggaran',
-            `Masukkan batas modal belanja untuk "${currentList.name}" (isi 0 atau kosongkan untuk menghapus batas):`,
-            {
-                inputType: 'number',
-                defaultValue: currentLimit > 0 ? String(currentLimit) : '',
-                placeholder: 'Contoh: 100.000'
-            }
-        );
-
-        if (inputVal === null) return; // Pengguna menekan Batal
-
-        const cleaned = String(inputVal).replace(/[^\d]/g, '');
-        const newLimit = cleaned === '' ? 0 : (parseInt(cleaned, 10) || 0);
-
-        currentList.budgetLimit = newLimit;
-        saveAppData();
-        renderDetailList();
-        renderDashboard();
-
-        showToast(
-            newLimit > 0
-                ? `Target modal diatur ke ${formatRupiah(newLimit)}`
-                : 'Target modal dihapus.'
-        );
-    };
-
-    if (optBudgetLimit) {
-        optBudgetLimit.addEventListener('click', () => {
-            closeBottomSheet();
-            editListBudgetLimit();
         });
     }
 

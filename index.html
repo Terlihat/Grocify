@@ -356,8 +356,8 @@
             <div class="sheet-body backup-sheet-body">
                 <div class="backup-sheet-title-row">
                     <div>
-                        <h3 class="backup-sheet-title">Pencadangan Data Lokal</h3>
-                        <p class="backup-sheet-desc">Simpan cadangan ke penyimpanan HP agar data selalu aman.</p>
+                        <h3 class="backup-sheet-title">Pencadangan &amp; Pemulihan</h3>
+                        <p class="backup-sheet-desc">Simpan cadangan ke penyimpanan HP atau Google Drive agar data selalu aman.</p>
                     </div>
                     <button type="button" id="close-backup-sheet" class="backup-close-btn" aria-label="Tutup">
                         <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
@@ -379,14 +379,22 @@
                     <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
                     <div class="backup-btn-text">
                         <span>Cadangkan Data (.json)</span>
-                        <small>Unduh semua daftar, memo, riwayat & pengaturan</small>
+                        <small>Unduh semua daftar, memo, riwayat &amp; pengaturan</small>
+                    </div>
+                </button>
+
+                <button type="button" id="gdrive-backup-btn" class="backup-action-btn gdrive">
+                    <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 13v8"/><path d="m8 17 4-4 4 4"/><path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/></svg>
+                    <div class="backup-btn-text">
+                        <span>Cadangkan ke Google Drive</span>
+                        <small>Simpan langsung ke folder Smart Grocify Backup</small>
                     </div>
                 </button>
 
                 <button type="button" id="btn-import-merge" class="backup-action-btn">
                     <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
                     <div class="backup-btn-text">
-                        <span>Pulihkan & Gabungkan</span>
+                        <span>Pulihkan &amp; Gabungkan</span>
                         <small>Tambahkan daftar dari file tanpa menghapus data saat ini</small>
                     </div>
                 </button>
@@ -394,7 +402,7 @@
                 <button type="button" id="btn-import-replace" class="backup-action-btn danger">
                     <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
                     <div class="backup-btn-text">
-                        <span>Pulihkan & Timpa Semua</span>
+                        <span>Pulihkan &amp; Timpa Semua</span>
                         <small>Ganti seluruh data saat ini dengan isi file cadangan</small>
                     </div>
                 </button>
@@ -431,6 +439,7 @@
 
     </div>
     
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
     <script src="script.js"></script>
 </body>
 </html>

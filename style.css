@@ -1729,3 +1729,16 @@ body {
     color: var(--text-secondary);
     font-style: italic;
 }
+
+/* --- TOMBOL CADANGKAN KE GOOGLE DRIVE --- */
+.backup-action-btn.gdrive {
+    border-color: var(--primary-color);
+    color: var(--primary-color);
+}
+.backup-action-btn.gdrive .icon-svg {
+    color: var(--primary-color);
+}
+.backup-action-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}

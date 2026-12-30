@@ -1534,7 +1534,7 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    // --- ENGINES: NORMALISASI DATA & PENCADANGAN LOKAL ---
+    // --- ENGINES: NORMALISASI DATA, PENCADANGAN LOKAL & GOOGLE DRIVE ---
     const normalizeAppData = (lists) => {
         if (!Array.isArray(lists)) return [];
         return lists
@@ -1577,8 +1577,23 @@ document.addEventListener('DOMContentLoaded', () => {
     const btnImportMerge = document.getElementById('btn-import-merge');
     const btnImportReplace = document.getElementById('btn-import-replace');
     const backupFileInput = document.getElementById('backup-file-input');
+    const gdriveBackupBtn = document.getElementById('gdrive-backup-btn');
 
     let pendingRestoreMode = 'merge'; // 'merge' | 'replace'
+
+    // Helper struktur cadangan bersama (dipakai oleh Backup Lokal & Google Drive)
+    const buildBackupPayload = (timestamp = Date.now()) => ({
+        app: 'Smart Grocify',
+        schemaVersion: 1,
+        exportedAt: timestamp,
+        data: {
+            appData: normalizeAppData(appData),
+            itemHistory: itemHistory,
+            memo: localStorage.getItem('grocify_memo') || '',
+            theme: localStorage.getItem('grocify_theme') || 'default',
+            retailSettings: retailSettings
+        }
+    });
 
     const updateBackupSummaryUI = () => {
         const totalLists = appData.length;
@@ -1607,25 +1622,13 @@ document.addEventListener('DOMContentLoaded', () => {
     if (backupSheetOverlay) backupSheetOverlay.addEventListener('click', closeBackupSheet);
     if (closeBackupSheetBtn) closeBackupSheetBtn.addEventListener('click', closeBackupSheet);
 
-    // 1. EKSPOR / CADANGKAN DATA KE FILE .JSON
+    // 1. EKSPOR / CADANGKAN DATA KE FILE .JSON LOKAL
     if (btnExportBackup) {
         btnExportBackup.addEventListener('click', () => {
             const now = Date.now();
             const d = new Date(now);
             const dateTag = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-
-            const backupPayload = {
-                app: 'Smart Grocify',
-                schemaVersion: 1,
-                exportedAt: now,
-                data: {
-                    appData: normalizeAppData(appData),
-                    itemHistory: itemHistory,
-                    memo: localStorage.getItem('grocify_memo') || '',
-                    theme: localStorage.getItem('grocify_theme') || 'default',
-                    retailSettings: retailSettings
-                }
-            };
+            const backupPayload = buildBackupPayload(now);
 
             const jsonStr = JSON.stringify(backupPayload, null, 2);
             const blob = new Blob([jsonStr], { type: 'application/json' });
@@ -1643,6 +1646,163 @@ document.addEventListener('DOMContentLoaded', () => {
             closeBackupSheet();
             showToast('Cadangan data berhasil diunduh!');
         });
+    }
+
+    // 1B. CADANGKAN LANGSUNG KE GOOGLE DRIVE
+    const GDRIVE_CLIENT_ID = '92734378879-82qg726lp53bt84qg54l433m2ht46a77.apps.googleusercontent.com';
+    const GDRIVE_FOLDER_NAME = 'Grocify Backup'; // Ubah nama folder jika diinginkan
+    const GDRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
+
+    let gdriveTokenClient = null;
+    let gdriveAccessToken = null;
+    let gdriveTokenExpiry = 0;
+
+    const requestGDriveToken = () => {
+        return new Promise((resolve, reject) => {
+            if (!window.google || !google.accounts || !google.accounts.oauth2) {
+                reject(new Error('Layanan Google belum siap. Pastikan koneksi internet aktif lalu coba lagi.'));
+                return;
+            }
+
+            if (gdriveAccessToken && Date.now() < gdriveTokenExpiry) {
+                resolve(gdriveAccessToken);
+                return;
+            }
+
+            gdriveTokenClient = google.accounts.oauth2.initTokenClient({
+                client_id: GDRIVE_CLIENT_ID,
+                scope: GDRIVE_SCOPE,
+                callback: (response) => {
+                    if (response.error) {
+                        reject(new Error(response.error_description || 'Izin Google Drive ditolak.'));
+                        return;
+                    }
+                    gdriveAccessToken = response.access_token;
+                    gdriveTokenExpiry = Date.now() + ((response.expires_in || 3600) - 60) * 1000;
+                    resolve(gdriveAccessToken);
+                },
+                error_callback: (err) => {
+                    reject(new Error(err.type === 'popup_closed' ? 'Login Google dibatalkan.' : 'Gagal membuka jendela login Google.'));
+                }
+            });
+
+            gdriveTokenClient.requestAccessToken({ prompt: '' });
+        });
+    };
+
+    const getOrCreateDriveFolder = async (token, folderName) => {
+        const safeName = folderName.replace(/'/g, "\\'");
+        const query = encodeURIComponent(`name='${safeName}' and mimeType='application/vnd.google-apps.folder' and trashed=false`);
+
+        const searchRes = await fetch(`https://www.googleapis.com/drive/v3/files?q=${query}&fields=files(id,name)&spaces=drive`, {
+            headers: { Authorization: `Bearer ${token}` }
+        });
+        if (searchRes.status === 401) {
+            gdriveAccessToken = null;
+            gdriveTokenExpiry = 0;
+            throw new Error('Sesi Google kedaluwarsa. Silakan tekan tombol lagi untuk masuk ulang.');
+        }
+        if (!searchRes.ok) throw new Error('Gagal memeriksa folder di Google Drive.');
+
+        const searchData = await searchRes.json();
+        if (searchData.files && searchData.files.length > 0) {
+            return searchData.files[0].id;
+        }
+
+        const createRes = await fetch('https://www.googleapis.com/drive/v3/files', {
+            method: 'POST',
+            headers: {
+                Authorization: `Bearer ${token}`,
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                name: folderName,
+                mimeType: 'application/vnd.google-apps.folder'
+            })
+        });
+        if (!createRes.ok) throw new Error('Gagal membuat folder pencadangan di Google Drive.');
+
+        const createdFolder = await createRes.json();
+        return createdFolder.id;
+    };
+
+    const uploadJsonToDriveFolder = async (token, folderId, fileName, payloadObj) => {
+        const metadata = {
+            name: fileName,
+            mimeType: 'application/json',
+            parents: [folderId]
+        };
+
+        const form = new FormData();
+        form.append('metadata', new Blob([JSON.stringify(metadata)], { type: 'application/json' }));
+        form.append('file', new Blob([JSON.stringify(payloadObj, null, 2)], { type: 'application/json' }));
+
+        const uploadRes = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name', {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${token}` },
+            body: form
+        });
+
+        if (uploadRes.status === 401) {
+            gdriveAccessToken = null;
+            gdriveTokenExpiry = 0;
+            throw new Error('Sesi Google kedaluwarsa. Silakan coba lagi.');
+        }
+        if (!uploadRes.ok) throw new Error('Gagal mengunggah file cadangan ke Google Drive.');
+        return await uploadRes.json();
+    };
+
+    const backupToGoogleDrive = async () => {
+        if (!navigator.onLine) {
+            await showAlert('Tidak Ada Koneksi', 'Hubungkan perangkat ke internet terlebih dahulu untuk mencadangkan ke Google Drive.');
+            return;
+        }
+
+        if (GDRIVE_CLIENT_ID.includes('TEMPEL_CLIENT_ID')) {
+            await showAlert('Konfigurasi Belum Diisi', 'Masukkan Google OAuth Client ID Anda terlebih dahulu pada variabel GDRIVE_CLIENT_ID di script.js.');
+            return;
+        }
+
+        const originalHTML = gdriveBackupBtn.innerHTML;
+        gdriveBackupBtn.disabled = true;
+        gdriveBackupBtn.innerHTML = `
+            <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 13v8"/><path d="m8 17 4-4 4 4"/><path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/></svg>
+            <div class="backup-btn-text">
+                <span>Mengunggah ke Google Drive...</span>
+                <small>Mohon tunggu hingga proses selesai</small>
+            </div>
+        `;
+
+        try {
+            const token = await requestGDriveToken();
+            const folderId = await getOrCreateDriveFolder(token, GDRIVE_FOLDER_NAME);
+
+            const now = Date.now();
+            const d = new Date(now);
+            const stamp = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}_${String(d.getHours()).padStart(2, '0')}-${String(d.getMinutes()).padStart(2, '0')}`;
+            const fileName = `Smart-Grocify-Backup-${stamp}.json`;
+            const backupPayload = buildBackupPayload(now);
+
+            await uploadJsonToDriveFolder(token, folderId, fileName, backupPayload);
+
+            localStorage.setItem('grocify_last_backup', String(now));
+            updateBackupSummaryUI();
+            closeBackupSheet();
+            showToast('Cadangan berhasil diunggah ke Google Drive!');
+            await showAlert(
+                'Cadangan Google Drive Berhasil',
+                `File "${fileName}" berhasil disimpan ke folder "${GDRIVE_FOLDER_NAME}" di Google Drive Anda.`
+            );
+        } catch (err) {
+            await showAlert('Gagal Mencadangkan', err.message || 'Terjadi kendala saat menghubungkan ke Google Drive.');
+        } finally {
+            gdriveBackupBtn.disabled = false;
+            gdriveBackupBtn.innerHTML = originalHTML;
+        }
+    };
+
+    if (gdriveBackupBtn) {
+        gdriveBackupBtn.addEventListener('click', backupToGoogleDrive);
     }
 
     // 2. PICU PILIH FILE CADANGAN

@@ -1871,7 +1871,7 @@ document.addEventListener('DOMContentLoaded', () => {
             {
                 inputType: 'number',
                 defaultValue: currentCustom > 0 ? String(currentCustom) : '',
-                placeholder: 'Contoh: 15000'
+                placeholder: 'Contoh: 15.000'
             }
         );
 

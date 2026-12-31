@@ -996,25 +996,33 @@ document.addEventListener('DOMContentLoaded', () => {
                         li.className = 'list-item sell-mode-item';
                         li.setAttribute('onclick', `editItemSellPrice(${item.originalIndex})`);
 
+                        const priceMainHTML = sellInfo.mainSellPrice > 0
+                            ? `<span class="sell-price-main">${formatRupiah(sellInfo.mainSellPrice)}<small class="sell-price-unit">/${unitLabel}</small></span>`
+                            : `<span class="sell-price-main is-empty">Atur harga jual</span>`;
+
+                        const priceSubHTML = sellInfo.retailSellPrice > 0
+                            ? `<span class="sell-price-sub">Eceran ~${formatRupiah(sellInfo.retailSellPrice)}/pcs (isi ${sellInfo.packSize})</span>`
+                            : '';
+
+                        const tagHTML = sellInfo.isCustom
+                            ? `<span class="sell-price-tag">Manual</span>`
+                            : '';
+
                         li.innerHTML = `
                             <div class="sell-item-left">
-                                <span class="item-text">${escapeHTML(item.text)}</span>
-                                <span class="sell-item-meta">Satuan: ${unitLabel}${item.note ? ` • ${escapeHTML(item.note)}` : ''}</span>
+                                <span class="sell-item-name">${escapeHTML(item.text)}</span>
+                                <span class="sell-item-meta">
+                                    <span>Satuan: ${unitLabel}</span>
+                                    ${tagHTML}
+                                </span>
                             </div>
                             <div class="sell-item-price-box">
-                                ${sellInfo.mainSellPrice > 0
-                                    ? `<span class="sell-price-main">${formatRupiah(sellInfo.mainSellPrice)}/${unitLabel}</span>`
-                                    : `<span class="sell-price-main is-empty">Belum diatur</span>`
-                                }
-                                ${sellInfo.retailSellPrice > 0
-                                    ? `<span class="sell-price-sub">Eceran ~${formatRupiah(sellInfo.retailSellPrice)}/pcs (isi ${sellInfo.packSize})</span>`
-                                    : ''
-                                }
-                                ${sellInfo.isCustom ? `<span class="sell-price-tag">Harga Tetap</span>` : ''}
+                                ${priceMainHTML}
+                                ${priceSubHTML}
                             </div>
                         `;
+
                         shoppingList.appendChild(li);
-                        return;
                     }
 
                     const li = document.createElement('li');
@@ -2059,14 +2067,14 @@ document.addEventListener('DOMContentLoaded', () => {
             } else {
                 sellModeBanner.style.display = 'flex';
                 sellModeBanner.innerHTML = `
-                    <div class="sell-mode-banner-info">
+                    <div class="sell-mode-banner-top">
                         <span class="sell-mode-banner-title">Mode Cek Harga Jual</span>
-                        <span class="sell-mode-banner-sub">Harga modal disembunyikan • Ketuk barang untuk ubah</span>
+                        <div class="sell-mode-banner-actions">
+                            <button type="button" class="btn-sell-banner" id="btn-sell-margin">Margin ${defaultSellMargin}%</button>
+                            <button type="button" class="btn-sell-banner is-exit" id="btn-sell-exit">Keluar</button>
+                        </div>
                     </div>
-                    <div class="sell-mode-banner-actions">
-                        <button type="button" class="btn-sell-banner" id="btn-sell-margin">Margin</button>
-                        <button type="button" class="btn-sell-banner is-exit" id="btn-sell-exit">Keluar</button>
-                    </div>
+                    <span class="sell-mode-banner-sub">Modal disembunyikan • Ketuk barang untuk ubah</span>
                 `;
 
                 const btnMargin = document.getElementById('btn-sell-margin');
@@ -2112,6 +2120,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         defaultSellMargin = parsed;
         localStorage.setItem('smartGrocifySellMargin', String(defaultSellMargin));
+        syncSellPriceModeUI();
         renderDetailList();
         showToast(`Margin bawaan diatur ke ${defaultSellMargin}%`);
     };

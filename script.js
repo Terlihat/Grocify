@@ -24,7 +24,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // --- DOM Elements ---
     const dashboardView = document.getElementById('dashboard-view');
     const memoView = document.getElementById('memo-view');
-    const themeView = document.getElementById('theme-view');
+    const settingsView = document.getElementById('settings-view');
     const detailView = document.getElementById('detail-view');
     
     const listsContainer = document.getElementById('lists-container');
@@ -366,7 +366,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
             }
         }
-        
+
         currentActiveTab = tabName;
         navItems.forEach(item => {
             item.classList.toggle('active', item.getAttribute('data-tab') === tabName);
@@ -374,14 +374,20 @@ document.addEventListener('DOMContentLoaded', () => {
 
         dashboardView.style.display = (tabName === 'dashboard') ? 'flex' : 'none';
         memoView.style.display = (tabName === 'memo') ? 'flex' : 'none';
-        themeView.style.display = (tabName === 'theme') ? 'flex' : 'none';
+        if (settingsView) {
+            settingsView.style.display = (tabName === 'settings') ? 'flex' : 'none';
+        }
+
+        if (tabName === 'settings' && typeof renderMonthlySummary === 'function') {
+            renderMonthlySummary();
+        }
     };
 
     navItems.forEach(item => {
         item.addEventListener('click', () => {
             const tabTarget = item.getAttribute('data-tab');
             if (tabTarget === 'dashboard' && currentActiveTab !== 'dashboard') {
-                window.history.back(); 
+                window.history.back();
             } else {
                 switchTab(tabTarget);
             }
@@ -557,9 +563,13 @@ document.addEventListener('DOMContentLoaded', () => {
     const renderMonthlySummary = () => {
         if (!monthlySummaryCard) return;
 
-        if (appData.length === 0) {
-            monthlySummaryCard.style.display = 'none';
-            monthlySummaryCard.innerHTML = '';
+        if (!Array.isArray(appData) || appData.length === 0) {
+            monthlySummaryCard.style.display = 'flex';
+            monthlySummaryCard.innerHTML = `
+                <div class="monthly-summary-empty">
+                    Belum ada data belanja untuk diringkas.
+                </div>
+            `;
             return;
         }
 
@@ -579,7 +589,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
             monthlyMap[monthKey].listCount += 1;
 
-            list.items.forEach(item => {
+            (list.items || []).forEach(item => {
                 const status = getItemStatus(item);
                 if (status === 'crossed') return;
 
@@ -748,7 +758,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         dashboardView.style.display = 'none';
         memoView.style.display = 'none';
-        themeView.style.display = 'none';
+        if (settingsView) settingsView.style.display = 'none';
         mainNavbar.style.display = 'none'; 
         detailView.style.display = 'flex';
         renderDetailList();
@@ -762,7 +772,9 @@ document.addEventListener('DOMContentLoaded', () => {
         
         dashboardView.style.display = (currentActiveTab === 'dashboard') ? 'flex' : 'none';
         memoView.style.display = (currentActiveTab === 'memo') ? 'flex' : 'none';
-        themeView.style.display = (currentActiveTab === 'theme') ? 'flex' : 'none';
+        if (settingsView) {
+            settingsView.style.display = (currentActiveTab === 'settings') ? 'flex' : 'none';
+        }
         
         mainNavbar.style.display = 'flex';
         

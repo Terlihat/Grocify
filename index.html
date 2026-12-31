@@ -45,7 +45,6 @@
                 </div>
             </header>
             
-            <div id="monthly-summary-card" class="monthly-summary-card" style="display: none;"></div>
             <main id="lists-container" class="dashboard-main"></main>
 
             <button id="install-app-btn" class="install-app-btn" style="display: none;" aria-label="Install Aplikasi">
@@ -70,57 +69,68 @@
             </main>
         </div>
 
-        <!-- VIEW: TEMA -->
-        <div id="theme-view" class="view-section" style="display: none;">
+        <!-- VIEW: PENGATURAN -->
+        <div id="settings-view" class="view-section" style="display: none;">
             <header class="dashboard-header">
                 <div class="header-top">
                     <h1>
-                        <svg class="icon-svg icon-brand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>
-                        Tema Aplikasi
+                        <svg class="icon-svg icon-brand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                        Pengaturan
                     </h1>
-                    <p>Pilih nuansa warna yang Anda sukai</p>
+                    <p>Ringkasan modal belanja &amp; tampilan aplikasi</p>
                 </div>
             </header>
             <main class="theme-main">
-                <h3 class="theme-category-title">Mode Gelap (Dark)</h3>
-                <div class="theme-grid">
-                    <button class="theme-tile active" data-theme="default">
-                        <span class="theme-dot" style="background-color: #00e676;"></span> Default
-                    </button>
-                    <button class="theme-tile" data-theme="ocean">
-                        <span class="theme-dot" style="background-color: #00b0ff;"></span> Ocean
-                    </button>
-                    <button class="theme-tile" data-theme="sapphire">
-                        <span class="theme-dot" style="background-color: #2979ff;"></span> Sapphire
-                    </button>
-                    <button class="theme-tile" data-theme="lavender">
-                        <span class="theme-dot" style="background-color: #b400ff;"></span> Lavender
-                    </button>
-                    <button class="theme-tile" data-theme="permen">
-                        <span class="theme-dot" style="background-color: #ff4081;"></span> Permen
-                    </button>
-                    <button class="theme-tile" data-theme="sunset">
-                        <span class="theme-dot" style="background-color: #ff6d00;"></span> Sunset
-                    </button>
-                    <button class="theme-tile" data-theme="rosegold">
-                        <span class="theme-dot" style="background-color: #e5a9a9;"></span> Rose Gold
-                    </button>
+                <!-- BAGIAN 1: RINGKASAN -->
+                <div class="settings-section">
+                    <h3 class="theme-category-title">Ringkasan</h3>
+                    <div id="monthly-summary-card" class="monthly-summary-card"></div>
                 </div>
 
-                <h3 class="theme-category-title" style="margin-top: 24px;">Mode Terang (Light)</h3>
-                <div class="theme-grid">
-                    <button class="theme-tile" data-theme="light-nordic">
-                        <span class="theme-dot" style="background-color: #5b7c99;"></span> Light Nordic
-                    </button>
-                    <button class="theme-tile" data-theme="light-citrus">
-                        <span class="theme-dot" style="background-color: #ff9800;"></span> Light Citrus
-                    </button>
-                    <button class="theme-tile" data-theme="light-cotton">
-                        <span class="theme-dot" style="background-color: #f48fb1;"></span> Light Cotton Candy
-                    </button>
-                    <button class="theme-tile" data-theme="light-mint">
-                        <span class="theme-dot" style="background-color: #20b2aa;"></span> Light Mint Green
-                    </button>
+                <!-- BAGIAN 2: TAMPILAN -->
+                <div class="settings-section" style="margin-top: 24px;">
+                    <h3 class="theme-category-title">Tampilan</h3>
+
+                    <p class="settings-sub-label">Mode Gelap (Dark)</p>
+                    <div class="theme-grid">
+                        <button class="theme-tile active" data-theme="default">
+                            <span class="theme-dot" style="background-color: #00e676;"></span> Default
+                        </button>
+                        <button class="theme-tile" data-theme="ocean">
+                            <span class="theme-dot" style="background-color: #00b0ff;"></span> Ocean
+                        </button>
+                        <button class="theme-tile" data-theme="sapphire">
+                            <span class="theme-dot" style="background-color: #2979ff;"></span> Sapphire
+                        </button>
+                        <button class="theme-tile" data-theme="lavender">
+                            <span class="theme-dot" style="background-color: #b400ff;"></span> Lavender
+                        </button>
+                        <button class="theme-tile" data-theme="permen">
+                            <span class="theme-dot" style="background-color: #ff4081;"></span> Permen
+                        </button>
+                        <button class="theme-tile" data-theme="sunset">
+                            <span class="theme-dot" style="background-color: #ff6d00;"></span> Sunset
+                        </button>
+                        <button class="theme-tile" data-theme="rosegold">
+                            <span class="theme-dot" style="background-color: #e5a9a9;"></span> Rose Gold
+                        </button>
+                    </div>
+
+                    <p class="settings-sub-label" style="margin-top: 16px;">Mode Terang (Light)</p>
+                    <div class="theme-grid">
+                        <button class="theme-tile" data-theme="light-nordic">
+                            <span class="theme-dot" style="background-color: #5b7c99;"></span> Light Nordic
+                        </button>
+                        <button class="theme-tile" data-theme="light-citrus">
+                            <span class="theme-dot" style="background-color: #ff9800;"></span> Light Citrus
+                        </button>
+                        <button class="theme-tile" data-theme="light-cotton">
+                            <span class="theme-dot" style="background-color: #f48fb1;"></span> Light Cotton Candy
+                        </button>
+                        <button class="theme-tile" data-theme="light-mint">
+                            <span class="theme-dot" style="background-color: #20b2aa;"></span> Light Mint Green
+                        </button>
+                    </div>
                 </div>
             </main>
         </div>
@@ -273,17 +283,17 @@
 
         <!-- BOTTOM NAVBAR -->
         <nav id="main-navbar" class="main-navbar">
-            <button class="nav-item active" data-tab="dashboard">
+            <button type="button" class="nav-item active" data-tab="dashboard">
                 <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 11-1 9"/><path d="m19 11-4-7"/><path d="M2 11h20"/><path d="m3.5 11 1.6 7.4a2 2 0 0 0 2 1.6h9.8a2 2 0 0 0 2-1.6l1.7-7.4"/><path d="M4.5 15.5h15"/><path d="m5 11 4-7"/><path d="m9 11 1 9"/></svg>
                 <span>Daftar</span>
             </button>
-            <button class="nav-item" data-tab="memo">
+            <button type="button" class="nav-item" data-tab="memo">
                 <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8Z"/><path d="M15 3v4a2 2 0 0 0 2 2h4"/></svg>
                 <span>Memo</span>
             </button>
-            <button class="nav-item" data-tab="theme">
-                <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>
-                <span>Tampilan</span>
+            <button type="button" class="nav-item" id="nav-settings" data-tab="settings">
+                <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                <span>Pengaturan</span>
             </button>
         </nav>
 

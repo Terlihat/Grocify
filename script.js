@@ -436,7 +436,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const attachThousandSeparator = (inputEl, alwaysOn = false) => {
         if (!inputEl) return;
-        if (alwaysOn) inputEl.dataset.thousandSep = 'true';
+        if (alwaysOn) {
+            inputEl.type = 'text';
+            inputEl.inputMode = 'numeric';
+            inputEl.dataset.thousandSep = 'true';
+        }
         if (inputEl.dataset.thousandBound === 'true') return;
         inputEl.dataset.thousandBound = 'true';
 

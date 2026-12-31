@@ -525,8 +525,140 @@ document.addEventListener('DOMContentLoaded', () => {
             .replace(/"/g, '&quot;');
     };
 
+    // --- RINGKASAN TOTAL MODAL BELANJA PER BULAN ---
+    const monthlySummaryCard = document.getElementById('monthly-summary-card');
+    let selectedSummaryMonth = '';
+
+    const getMonthKeyFromTimestamp = (rawId) => {
+        const ts = parseInt(rawId, 10);
+        if (!Number.isFinite(ts) || ts <= 0) return null;
+        const d = new Date(ts);
+        if (Number.isNaN(d.getTime())) return null;
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    };
+
+    const getCurrentMonthKey = () => {
+        const now = new Date();
+        return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    };
+
+    const getPreviousMonthKey = (monthKey) => {
+        const [year, month] = monthKey.split('-').map(Number);
+        const prev = new Date(year, month - 2, 1);
+        return `${prev.getFullYear()}-${String(prev.getMonth() + 1).padStart(2, '0')}`;
+    };
+
+    const formatMonthKeyLabel = (monthKey) => {
+        const [year, month] = monthKey.split('-').map(Number);
+        const d = new Date(year, month - 1, 1);
+        return d.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
+    };
+
+    const renderMonthlySummary = () => {
+        if (!monthlySummaryCard) return;
+
+        if (appData.length === 0) {
+            monthlySummaryCard.style.display = 'none';
+            monthlySummaryCard.innerHTML = '';
+            return;
+        }
+
+        const monthlyMap = {};
+        const currentMonthKey = getCurrentMonthKey();
+
+        appData.forEach(list => {
+            const monthKey = getMonthKeyFromTimestamp(list.id) || currentMonthKey;
+            if (!monthlyMap[monthKey]) {
+                monthlyMap[monthKey] = {
+                    totalBudget: 0,
+                    totalPurchased: 0,
+                    listCount: 0,
+                    activeItemCount: 0
+                };
+            }
+
+            monthlyMap[monthKey].listCount += 1;
+
+            list.items.forEach(item => {
+                const status = getItemStatus(item);
+                if (status === 'crossed') return;
+
+                const subTotal = (parseInt(item.price, 10) || 0) * (parseInt(item.qty, 10) || 1);
+                monthlyMap[monthKey].totalBudget += subTotal;
+                monthlyMap[monthKey].activeItemCount += 1;
+                if (status === 'checked') {
+                    monthlyMap[monthKey].totalPurchased += subTotal;
+                }
+            });
+        });
+
+        // Pastikan bulan berjalan selalu tersedia di dropdown
+        if (!monthlyMap[currentMonthKey]) {
+            monthlyMap[currentMonthKey] = {
+                totalBudget: 0,
+                totalPurchased: 0,
+                listCount: 0,
+                activeItemCount: 0
+            };
+        }
+
+        const availableMonths = Object.keys(monthlyMap).sort((a, b) => b.localeCompare(a));
+
+        if (!selectedSummaryMonth || !availableMonths.includes(selectedSummaryMonth)) {
+            selectedSummaryMonth = currentMonthKey;
+        }
+
+        const stats = monthlyMap[selectedSummaryMonth];
+        const prevKey = getPreviousMonthKey(selectedSummaryMonth);
+        const prevStats = monthlyMap[prevKey];
+
+        let trendBadgeHTML = '';
+        if (!isSellPriceMode && prevStats && prevStats.totalBudget > 0 && stats.totalBudget > 0) {
+            const diff = stats.totalBudget - prevStats.totalBudget;
+            const pct = Math.round((Math.abs(diff) / prevStats.totalBudget) * 100);
+            if (diff > 0) {
+                trendBadgeHTML = `<span class="monthly-trend-pill is-up">+${pct}% vs bulan lalu</span>`;
+            } else if (diff < 0) {
+                trendBadgeHTML = `<span class="monthly-trend-pill is-down">-${pct}% vs bulan lalu</span>`;
+            } else {
+                trendBadgeHTML = `<span class="monthly-trend-pill is-same">Sama dgn bulan lalu</span>`;
+            }
+        }
+
+        const optionsHTML = availableMonths
+            .map(key => `<option value="${key}" ${key === selectedSummaryMonth ? 'selected' : ''}>${formatMonthKeyLabel(key)}</option>`)
+            .join('');
+
+        monthlySummaryCard.style.display = 'flex';
+        monthlySummaryCard.innerHTML = `
+            <div class="monthly-summary-top">
+                <span class="monthly-summary-label">Total Modal Bulanan</span>
+                <select id="monthly-summary-select" class="monthly-summary-select" aria-label="Pilih bulan ringkasan">
+                    ${optionsHTML}
+                </select>
+            </div>
+            <div class="monthly-summary-main">
+                <span class="monthly-summary-total">${isSellPriceMode ? '••••••' : formatRupiah(stats.totalBudget)}</span>
+                ${trendBadgeHTML}
+            </div>
+            <div class="monthly-summary-meta">
+                <span><strong>${stats.listCount}</strong> Daftar • <strong>${stats.activeItemCount}</strong> Barang</span>
+                <span>Dibeli: <strong>${isSellPriceMode ? '••••••' : formatRupiah(stats.totalPurchased)}</strong></span>
+            </div>
+        `;
+
+        const monthSelect = document.getElementById('monthly-summary-select');
+        if (monthSelect) {
+            monthSelect.addEventListener('change', (e) => {
+                selectedSummaryMonth = e.target.value;
+                renderMonthlySummary();
+            });
+        }
+    };
+
     // --- DASHBOARD RENDERING ---
     const renderDashboard = () => {
+        renderMonthlySummary();
         listsContainer.innerHTML = '';
         if (appData.length === 0) {
             listsContainer.innerHTML = `<p style="text-align:center; color: var(--text-secondary); margin-top: 40px; font-size: 14px;">Belum ada daftar belanja. Buat satu di atas!</p>`;

@@ -996,23 +996,24 @@ document.addEventListener('DOMContentLoaded', () => {
                         li.className = 'list-item sell-mode-item';
                         li.setAttribute('onclick', `editItemSellPrice(${item.originalIndex})`);
 
+                        const metaText = `Satuan: ${unitLabel}${item.note ? ` • ${escapeHTML(item.note)}` : ''}`;
+                        const tagHTML = sellInfo.isCustom
+                            ? `<span class="sell-price-tag">Harga Tetap</span>`
+                            : '';
+
                         const priceMainHTML = sellInfo.mainSellPrice > 0
                             ? `<span class="sell-price-main">${formatRupiah(sellInfo.mainSellPrice)}<small class="sell-price-unit">/${unitLabel}</small></span>`
-                            : `<span class="sell-price-main is-empty">Atur harga jual</span>`;
+                            : `<span class="sell-price-main is-empty">Belum diatur</span>`;
 
                         const priceSubHTML = sellInfo.retailSellPrice > 0
                             ? `<span class="sell-price-sub">Eceran ~${formatRupiah(sellInfo.retailSellPrice)}/pcs (isi ${sellInfo.packSize})</span>`
-                            : '';
-
-                        const tagHTML = sellInfo.isCustom
-                            ? `<span class="sell-price-tag">Manual</span>`
                             : '';
 
                         li.innerHTML = `
                             <div class="sell-item-left">
                                 <span class="sell-item-name">${escapeHTML(item.text)}</span>
                                 <span class="sell-item-meta">
-                                    <span>Satuan: ${unitLabel}</span>
+                                    <span>${metaText}</span>
                                     ${tagHTML}
                                 </span>
                             </div>
@@ -1021,8 +1022,8 @@ document.addEventListener('DOMContentLoaded', () => {
                                 ${priceSubHTML}
                             </div>
                         `;
-
                         shoppingList.appendChild(li);
+                        return;
                     }
 
                     const li = document.createElement('li');

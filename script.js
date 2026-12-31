@@ -127,6 +127,7 @@ document.addEventListener('DOMContentLoaded', () => {
         placeholder = '',
         label1 = '',
         inputType = 'text',
+        formatThousands = false,
         defaultValue2 = '',
         placeholder2 = '',
         label2 = '',
@@ -134,6 +135,9 @@ document.addEventListener('DOMContentLoaded', () => {
         cancelText = 'Batal',
         isDanger = false
     }) => {
+        attachThousandSeparator(modalInput);
+        attachThousandSeparator(modalInputSecondary);
+
         return new Promise((resolve) => {
             modalTitle.textContent = title;
             modalMessage.textContent = message;
@@ -145,26 +149,33 @@ document.addEventListener('DOMContentLoaded', () => {
             modalCancelBtn.style.display = (type === 'alert') ? 'none' : 'inline-flex';
 
             const isPromptLike = (type === 'prompt' || type === 'edit-item');
+            const useThousands = Boolean(formatThousands);
             modalField1.style.display = isPromptLike ? 'flex' : 'none';
             modalField2.style.display = (type === 'edit-item') ? 'flex' : 'none';
 
             if (isPromptLike) {
                 modalLabel1.textContent = label1;
                 modalLabel1.style.display = label1 ? 'block' : 'none';
-                modalInput.type = inputType;
-                modalInput.inputMode = (inputType === 'number') ? 'numeric' : 'text';
+                modalInput.type = useThousands ? 'text' : inputType;
+                modalInput.inputMode = (useThousands || inputType === 'number') ? 'numeric' : 'text';
                 modalInput.placeholder = placeholder;
-                modalInput.value = defaultValue;
+                modalInput.dataset.thousandSep = useThousands ? 'true' : 'false';
+                modalInput.value = useThousands ? formatThousandValue(defaultValue) : defaultValue;
             } else {
+                modalInput.dataset.thousandSep = 'false';
                 modalInput.value = '';
             }
 
             if (type === 'edit-item') {
                 modalLabel2.textContent = label2;
                 modalLabel2.style.display = label2 ? 'block' : 'none';
+                modalInputSecondary.type = 'text';
+                modalInputSecondary.inputMode = 'numeric';
                 modalInputSecondary.placeholder = placeholder2;
-                modalInputSecondary.value = defaultValue2;
+                modalInputSecondary.dataset.thousandSep = 'true';
+                modalInputSecondary.value = formatThousandValue(defaultValue2);
             } else {
+                modalInputSecondary.dataset.thousandSep = 'false';
                 modalInputSecondary.value = '';
             }
 
@@ -209,9 +220,17 @@ document.addEventListener('DOMContentLoaded', () => {
 
             const onConfirm = () => {
                 if (type === 'edit-item') {
-                    finish({ name: modalInput.value, price: modalInputSecondary.value });
+                    // Titik dibersihkan otomatis agar pemanggil parseInt() tetap menerima angka murni (50000)
+                    finish({
+                        name: modalInput.value,
+                        price: modalInputSecondary.value.replace(/[^\d]/g, '')
+                    });
                 } else if (type === 'prompt') {
-                    finish(modalInput.value);
+                    finish(
+                        useThousands
+                            ? modalInput.value.replace(/[^\d]/g, '')
+                            : modalInput.value
+                    );
                 } else {
                     finish(true);
                 }
@@ -388,6 +407,87 @@ document.addEventListener('DOMContentLoaded', () => {
             return item.status;
         }
         return item.completed ? 'checked' : 'pending';
+    };
+
+    // --- HELPER PEMISAH RIBUAN INPUT HARGA (ID) ---
+    const formatThousandValue = (val) => {
+        const digits = String(val ?? '').replace(/[^\d]/g, '');
+        if (digits === '') return '';
+        const normalized = digits.replace(/^0+(?=\d)/, '');
+        return normalized.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    };
+
+    const parseThousandValue = (val) => {
+        const digits = String(val ?? '').replace(/[^\d]/g, '');
+        return digits === '' ? 0 : (parseInt(digits, 10) || 0);
+    };
+
+    const getCaretPositionForDigits = (formatted, targetDigits) => {
+        if (targetDigits <= 0) return 0;
+        let seen = 0;
+        for (let i = 0; i < formatted.length; i++) {
+            if (/\d/.test(formatted[i])) {
+                seen++;
+                if (seen >= targetDigits) return i + 1;
+            }
+        }
+        return formatted.length;
+    };
+
+    const attachThousandSeparator = (inputEl, alwaysOn = false) => {
+        if (!inputEl) return;
+        if (alwaysOn) inputEl.dataset.thousandSep = 'true';
+        if (inputEl.dataset.thousandBound === 'true') return;
+        inputEl.dataset.thousandBound = 'true';
+
+        // Jaga agar tombol Backspace tepat setelah titik (.) tidak terasa macet
+        inputEl.addEventListener('keydown', (e) => {
+            if (inputEl.dataset.thousandSep !== 'true' || e.key !== 'Backspace') return;
+
+            const start = inputEl.selectionStart;
+            const end = inputEl.selectionEnd;
+            if (start === null || end === null || start !== end || start <= 1) return;
+
+            const val = inputEl.value;
+            if (val[start - 1] !== '.') return;
+
+            e.preventDefault();
+            const updatedRaw = val.slice(0, start - 2) + val.slice(start);
+            const digitsOnly = updatedRaw.replace(/[^\d]/g, '');
+            const normalized = digitsOnly.replace(/^0+(?=\d)/, '');
+            const removedLeading = digitsOnly.length - normalized.length;
+            const digitsBeforeRaw = val.slice(0, start - 2).replace(/[^\d]/g, '').length;
+            const targetDigits = Math.max(0, digitsBeforeRaw - removedLeading);
+
+            const formatted = formatThousandValue(updatedRaw);
+            inputEl.value = formatted;
+            const nextCaret = getCaretPositionForDigits(formatted, targetDigits);
+            try {
+                inputEl.setSelectionRange(nextCaret, nextCaret);
+            } catch (_) {}
+        });
+
+        // Format otomatis saat mengetik atau menempel angka (paste), kursor tetap stabil
+        inputEl.addEventListener('input', () => {
+            if (inputEl.dataset.thousandSep !== 'true') return;
+
+            const raw = inputEl.value;
+            const formatted = formatThousandValue(raw);
+            if (raw === formatted) return;
+
+            const pos = inputEl.selectionStart ?? raw.length;
+            const digitsOnly = raw.replace(/[^\d]/g, '');
+            const normalized = digitsOnly.replace(/^0+(?=\d)/, '');
+            const removedLeading = digitsOnly.length - normalized.length;
+            const digitsBeforeRaw = raw.slice(0, pos).replace(/[^\d]/g, '').length;
+            const targetDigits = Math.max(0, digitsBeforeRaw - removedLeading);
+
+            inputEl.value = formatted;
+            const nextCaret = getCaretPositionForDigits(formatted, targetDigits);
+            try {
+                inputEl.setSelectionRange(nextCaret, nextCaret);
+            } catch (_) {}
+        });
     };
 
     const formatRupiah = (num) => {
@@ -855,22 +955,32 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     const addItem = () => {
-        if(!currentListId) return;
+        if (!currentListId) return;
         const currentList = appData.find(l => l.id === currentListId);
         const text = itemInput.value.trim();
-        const price = parseInt(priceInput.value) || 0; 
+        const price = parseThousandValue(priceInput.value);
         const category = categorySelect.value;
-        
+
         if (text !== '') {
-            currentList.items.push({ 
-                text: text, completed: false, category: category, price: price, qty: 1, unit: 'Pcs'
+            currentList.items.push({
+                text: text,
+                completed: false,
+                status: 'pending',
+                category: category,
+                price: price,
+                qty: 1,
+                unit: 'Pcs',
+                sellPrice: 0
             });
             saveAppData();
-            saveToHistory(text); 
+            saveToHistory(text);
             renderDetailList();
-            
-            itemInput.value = ''; priceInput.value = ''; suggestionsContainer.innerHTML = ''; itemInput.focus(); 
-            setTimeout(() => { if(mainScroll) mainScroll.scrollTop = mainScroll.scrollHeight; }, 50);
+
+            itemInput.value = '';
+            priceInput.value = '';
+            suggestionsContainer.innerHTML = '';
+            itemInput.focus({ preventScroll: true });
+            setTimeout(() => { if (mainScroll) mainScroll.scrollTop = mainScroll.scrollHeight; }, 50);
         }
     };
 
@@ -927,7 +1037,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 item.text = cleanName;
                 saveToHistory(cleanName);
             }
-            item.price = parseInt(result.price) || 0;
+            item.price = parseThousandValue(result.price);
             saveAppData();
             renderDetailList();
         }
@@ -1712,8 +1822,9 @@ document.addEventListener('DOMContentLoaded', () => {
             `Masukkan batas modal belanja untuk "${currentList.name}" (isi 0 atau kosongkan untuk menghapus batas):`,
             {
                 inputType: 'number',
+                formatThousands: true,
                 defaultValue: currentLimit > 0 ? String(currentLimit) : '',
-                placeholder: 'Contoh: 100.000'
+                placeholder: 'Contoh: 1.500.000'
             }
         );
 
@@ -1870,6 +1981,7 @@ document.addEventListener('DOMContentLoaded', () => {
             `Masukkan harga jual tetap per ${unitLabel} (isi 0 atau kosongkan untuk ikut hitungan margin otomatis):`,
             {
                 inputType: 'number',
+                formatThousands: true,
                 defaultValue: currentCustom > 0 ? String(currentCustom) : '',
                 placeholder: 'Contoh: 15.000'
             }
@@ -2786,6 +2898,7 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
+    attachThousandSeparator(priceInput, true);
     syncSellPriceModeUI();
     renderDashboard();
 });

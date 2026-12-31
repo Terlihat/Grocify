@@ -2580,6 +2580,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
             renderDashboard();
             if (currentListId) renderDetailList();
+            if (typeof renderMonthlySummary === 'function') renderMonthlySummary();
+            if (typeof syncSellPriceModeUI === 'function') syncSellPriceModeUI();
             updateBackupSummaryUI();
             showToast('Seluruh data berhasil dipulihkan!');
             return true;
@@ -2632,6 +2634,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
             renderDashboard();
             if (currentListId) renderDetailList();
+            if (typeof renderMonthlySummary === 'function') renderMonthlySummary();
+            if (typeof syncSellPriceModeUI === 'function') syncSellPriceModeUI();
             updateBackupSummaryUI();
             showToast(
                 addedCount > 0
@@ -2755,11 +2759,14 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     };
 
-    const findDriveFolderId = async (token, folderName) => {
+    let isGDriveLoading = false;
+
+    const findDriveFolderIds = async (token, folderName) => {
         const safeName = folderName.replace(/'/g, "\\'");
         const query = encodeURIComponent(`name='${safeName}' and mimeType='application/vnd.google-apps.folder' and trashed=false`);
 
-        const searchRes = await fetch(`https://www.googleapis.com/drive/v3/files?q=${query}&fields=files(id,name)&spaces=drive`, {
+        const searchRes = await fetch(`https://www.googleapis.com/drive/v3/files?q=${query}&orderBy=createdTime asc&fields=files(id,name)&spaces=drive`, {
+            cache: 'no-store',
             headers: { Authorization: `Bearer ${token}` }
         });
         if (searchRes.status === 401) {
@@ -2769,7 +2776,12 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!searchRes.ok) throw new Error('Gagal memeriksa folder di Google Drive.');
 
         const searchData = await searchRes.json();
-        return (searchData.files && searchData.files.length > 0) ? searchData.files[0].id : null;
+        return Array.isArray(searchData.files) ? searchData.files.map(f => f.id) : [];
+    };
+
+    const findDriveFolderId = async (token, folderName) => {
+        const ids = await findDriveFolderIds(token, folderName);
+        return ids.length > 0 ? ids[0] : null;
     };
 
     const getOrCreateDriveFolder = async (token, folderName) => {
@@ -2778,6 +2790,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const createRes = await fetch('https://www.googleapis.com/drive/v3/files', {
             method: 'POST',
+            cache: 'no-store',
             headers: {
                 Authorization: `Bearer ${token}`,
                 'Content-Type': 'application/json'
@@ -2806,6 +2819,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const uploadRes = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name', {
             method: 'POST',
+            cache: 'no-store',
             headers: { Authorization: `Bearer ${token}` },
             body: form
         });
@@ -2818,11 +2832,14 @@ document.addEventListener('DOMContentLoaded', () => {
         return await uploadRes.json();
     };
 
-    const listDriveBackupFiles = async (token, folderId) => {
-        const query = encodeURIComponent(`'${folderId}' in parents and trashed=false and (mimeType='application/json' or name contains '.json')`);
+    const listDriveBackupFiles = async (token, folderIds) => {
+        const idList = Array.isArray(folderIds) ? folderIds : [folderIds];
+        const parentClause = idList.map(id => `'${id}' in parents`).join(' or ');
+        const query = encodeURIComponent(`(${parentClause}) and trashed=false and (mimeType='application/json' or name contains '.json')`);
         const url = `https://www.googleapis.com/drive/v3/files?q=${query}&orderBy=modifiedTime desc&pageSize=25&fields=files(id,name,modifiedTime,size)&spaces=drive`;
 
         const res = await fetch(url, {
+            cache: 'no-store',
             headers: { Authorization: `Bearer ${token}` }
         });
         if (res.status === 401) {
@@ -2837,6 +2854,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const downloadDriveBackupFile = async (token, fileId) => {
         const res = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media`, {
+            cache: 'no-store',
             headers: { Authorization: `Bearer ${token}` }
         });
         if (res.status === 401) {
@@ -2846,6 +2864,24 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!res.ok) throw new Error('Gagal mengunduh file cadangan dari Google Drive.');
 
         return await res.json();
+    };
+
+    const deleteDriveBackupFile = async (token, fileId) => {
+        const res = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}`, {
+            method: 'PATCH',
+            cache: 'no-store',
+            headers: {
+                Authorization: `Bearer ${token}`,
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ trashed: true })
+        });
+        if (res.status === 401) {
+            resetGDriveToken();
+            throw new Error('Sesi Google kedaluwarsa. Silakan coba lagi.');
+        }
+        if (!res.ok) throw new Error('Gagal menghapus file cadangan dari Google Drive.');
+        return true;
     };
 
     const formatDriveDateTime = (isoString) => {
@@ -2913,7 +2949,7 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     const handleRestoreDriveFile = async (file, mode, triggerBtn) => {
-        if (isGDriveRestoring) return;
+        if (isGDriveRestoring || isGDriveLoading) return;
         if (!navigator.onLine) {
             await showAlert('Tidak Ada Koneksi', 'Hubungkan perangkat ke internet untuk mengunduh file cadangan.');
             return;
@@ -2939,10 +2975,48 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     };
 
-    const loadGDriveBackupList = async () => {
+    const handleDeleteDriveFile = async (file, triggerBtn) => {
+        if (isGDriveRestoring || isGDriveLoading) return;
+        if (!navigator.onLine) {
+            await showAlert('Tidak Ada Koneksi', 'Hubungkan perangkat ke internet untuk menghapus file cadangan.');
+            return;
+        }
+
+        const confirmed = await showConfirm(
+            'Hapus Cadangan Google Drive?',
+            `File "${file.name}" akan dipindahkan ke Sampah Google Drive dan dihapus dari daftar ini.`,
+            'Hapus',
+            true
+        );
+        if (!confirmed) return;
+
+        isGDriveRestoring = true;
+        triggerBtn.disabled = true;
+
+        try {
+            const token = await requestGDriveToken();
+            await deleteDriveBackupFile(token, file.id);
+            showToast('File cadangan berhasil dihapus.');
+            isGDriveRestoring = false;
+            await loadGDriveBackupList(false);
+        } catch (err) {
+            isGDriveRestoring = false;
+            triggerBtn.disabled = false;
+            await showAlert('Gagal Menghapus', err.message || 'File cadangan gagal dihapus dari Google Drive.');
+        }
+    };
+
+    const loadGDriveBackupList = async (isManualRefresh = false) => {
+        if (isGDriveLoading) return;
         if (!navigator.onLine) {
             await showAlert('Tidak Ada Koneksi', 'Hubungkan perangkat ke internet terlebih dahulu untuk mengakses Google Drive.');
             return;
+        }
+
+        isGDriveLoading = true;
+        if (refreshGDriveListBtn) {
+            refreshGDriveListBtn.disabled = true;
+            refreshGDriveListBtn.classList.add('is-spinning');
         }
 
         closeBackupSheet();
@@ -2951,14 +3025,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
         try {
             const token = await requestGDriveToken();
-            const folderId = await findDriveFolderId(token, GDRIVE_FOLDER_NAME);
+            const folderIds = await findDriveFolderIds(token, GDRIVE_FOLDER_NAME);
 
-            if (!folderId) {
+            if (folderIds.length === 0) {
                 gdriveFilesContainer.innerHTML = `<div class="gdrive-state-msg">Folder <strong>${escapeHTML(GDRIVE_FOLDER_NAME)}</strong> belum ditemukan.<br>Lakukan pencadangan ke Google Drive terlebih dahulu.</div>`;
                 return;
             }
 
-            const files = await listDriveBackupFiles(token, folderId);
+            const files = await listDriveBackupFiles(token, folderIds);
 
             if (files.length === 0) {
                 gdriveFilesContainer.innerHTML = `<div class="gdrive-state-msg">Belum ada file cadangan (.json) di folder <strong>${escapeHTML(GDRIVE_FOLDER_NAME)}</strong>.</div>`;
@@ -2974,12 +3048,26 @@ document.addEventListener('DOMContentLoaded', () => {
                 const card = document.createElement('div');
                 card.className = 'gdrive-file-card';
 
+                const headerEl = document.createElement('div');
+                headerEl.className = 'gdrive-file-header';
+
                 const infoEl = document.createElement('div');
                 infoEl.className = 'gdrive-file-info';
                 infoEl.innerHTML = `
                     <span class="gdrive-file-name">${escapeHTML(file.name)}</span>
                     <span class="gdrive-file-meta">${metaText}</span>
                 `;
+
+                const btnDelete = document.createElement('button');
+                btnDelete.type = 'button';
+                btnDelete.className = 'btn-gdrive-delete';
+                btnDelete.setAttribute('aria-label', 'Hapus file cadangan');
+                btnDelete.setAttribute('title', 'Hapus dari Google Drive');
+                btnDelete.innerHTML = `<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>`;
+                btnDelete.addEventListener('click', () => handleDeleteDriveFile(file, btnDelete));
+
+                headerEl.appendChild(infoEl);
+                headerEl.appendChild(btnDelete);
 
                 const actionsEl = document.createElement('div');
                 actionsEl.className = 'gdrive-file-actions';
@@ -2998,12 +3086,22 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 actionsEl.appendChild(btnMerge);
                 actionsEl.appendChild(btnReplace);
-                card.appendChild(infoEl);
+                card.appendChild(headerEl);
                 card.appendChild(actionsEl);
                 gdriveFilesContainer.appendChild(card);
             });
+
+            if (isManualRefresh) {
+                showToast('Daftar cadangan diperbarui.');
+            }
         } catch (err) {
             gdriveFilesContainer.innerHTML = `<div class="gdrive-state-msg">${escapeHTML(err.message || 'Gagal memuat file dari Google Drive.')}</div>`;
+        } finally {
+            isGDriveLoading = false;
+            if (refreshGDriveListBtn) {
+                refreshGDriveListBtn.disabled = false;
+                refreshGDriveListBtn.classList.remove('is-spinning');
+            }
         }
     };
 
@@ -3012,11 +3110,15 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     if (gdriveRestoreBtn) {
-        gdriveRestoreBtn.addEventListener('click', loadGDriveBackupList);
+        gdriveRestoreBtn.addEventListener('click', () => loadGDriveBackupList(false));
     }
 
     if (refreshGDriveListBtn) {
-        refreshGDriveListBtn.addEventListener('click', loadGDriveBackupList);
+        refreshGDriveListBtn.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            loadGDriveBackupList(true);
+        });
     }
 
     // 2. PICU PILIH FILE CADANGAN LOKAL

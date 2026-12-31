@@ -1930,6 +1930,32 @@ document.addEventListener('DOMContentLoaded', () => {
         `;
     };
 
+    const syncAppViewportHeight = () => {
+        const active = document.activeElement;
+        const isTyping = active && (
+            active.tagName === 'INPUT' ||
+            active.tagName === 'TEXTAREA' ||
+            active.isContentEditable
+        );
+        if (isTyping) return;
+
+        const vh = window.visualViewport
+            ? Math.round(window.visualViewport.height)
+            : window.innerHeight;
+
+        if (vh > 300) {
+            document.documentElement.style.setProperty('--app-height', `${vh}px`);
+        }
+
+        const detailEl = document.getElementById('detail-view');
+        const navEl = document.getElementById('main-navbar');
+        const isDetailOpen = detailEl && window.getComputedStyle(detailEl).display !== 'none';
+
+        if (navEl && !isDetailOpen) {
+            navEl.style.display = 'flex';
+        }
+    };
+
     const resetMobileViewportScroll = () => {
         if (document.activeElement && typeof document.activeElement.blur === 'function') {
             document.activeElement.blur();
@@ -1942,9 +1968,8 @@ document.addEventListener('DOMContentLoaded', () => {
             document.documentElement.scrollTop = 0;
             document.body.scrollTop = 0;
             if (detailEl) detailEl.scrollTop = 0;
-            if (appContainerEl && detailEl && detailEl.offsetParent !== null) {
-                appContainerEl.scrollTop = 0;
-            }
+            if (appContainerEl) appContainerEl.scrollTop = 0;
+            syncAppViewportHeight();
         };
 
         fixScroll();
@@ -1953,18 +1978,38 @@ document.addEventListener('DOMContentLoaded', () => {
         setTimeout(fixScroll, 350);
     };
 
+    // Sinkronkan tinggi layar saat awal dimuat & setelah kembali dari popup Google Drive
+    syncAppViewportHeight();
+
+    window.addEventListener('resize', syncAppViewportHeight);
+    window.addEventListener('orientationchange', () => setTimeout(resetMobileViewportScroll, 200));
+    window.addEventListener('focus', () => setTimeout(resetMobileViewportScroll, 150));
+    window.addEventListener('pageshow', () => setTimeout(resetMobileViewportScroll, 150));
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') {
+            setTimeout(resetMobileViewportScroll, 150);
+        }
+    });
+
     if (window.visualViewport) {
         window.visualViewport.addEventListener('resize', () => {
             const detailEl = document.getElementById('detail-view');
-            if (!detailEl || detailEl.offsetParent === null) return;
+            const appContainerEl = document.querySelector('.app-container');
+            const isDetailOpen = detailEl && detailEl.offsetParent !== null;
 
-            detailEl.scrollTop = 0;
             const active = document.activeElement;
             const isTypingInBottomBar = active && active.closest && active.closest('.input-area');
-            if (!isTypingInBottomBar) {
-                window.scrollTo(0, 0);
-                document.documentElement.scrollTop = 0;
-                document.body.scrollTop = 0;
+
+            if (isDetailOpen) {
+                detailEl.scrollTop = 0;
+                if (!isTypingInBottomBar) {
+                    window.scrollTo(0, 0);
+                    document.documentElement.scrollTop = 0;
+                    document.body.scrollTop = 0;
+                }
+            } else {
+                if (appContainerEl) appContainerEl.scrollTop = 0;
+                syncAppViewportHeight();
             }
         });
     }
@@ -2904,6 +2949,29 @@ document.addEventListener('DOMContentLoaded', () => {
         return `${(num / 1024).toFixed(1)} KB`;
     };
 
+    const restoreMobileLayoutAfterPopup = () => {
+        if (typeof resetMobileViewportScroll === 'function') {
+            resetMobileViewportScroll();
+        }
+        window.scrollTo(0, 0);
+        document.documentElement.scrollTop = 0;
+        document.body.scrollTop = 0;
+
+        if (mainNavbar && !currentListId) {
+            mainNavbar.style.display = 'flex';
+        }
+    };
+
+    window.addEventListener('focus', () => {
+        setTimeout(restoreMobileLayoutAfterPopup, 150);
+    });
+
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') {
+            setTimeout(restoreMobileLayoutAfterPopup, 150);
+        }
+    });
+
     const backupToGoogleDrive = async () => {
         if (!navigator.onLine) {
             await showAlert('Tidak Ada Koneksi', 'Hubungkan perangkat ke internet terlebih dahulu untuk mencadangkan ke Google Drive.');
@@ -2945,6 +3013,7 @@ document.addEventListener('DOMContentLoaded', () => {
         } finally {
             gdriveBackupBtn.disabled = false;
             gdriveBackupBtn.innerHTML = originalHTML;
+            resetMobileViewportScroll();
         }
     };
 
@@ -2972,6 +3041,7 @@ document.addEventListener('DOMContentLoaded', () => {
             isGDriveRestoring = false;
             triggerBtn.disabled = false;
             triggerBtn.textContent = originalText;
+            resetMobileViewportScroll();
         }
     };
 
@@ -2988,21 +3058,30 @@ document.addEventListener('DOMContentLoaded', () => {
             'Hapus',
             true
         );
-        if (!confirmed) return;
+        if (!confirmed) {
+            resetMobileViewportScroll();
+            return;
+        }
 
         isGDriveRestoring = true;
         triggerBtn.disabled = true;
+        let deleted = false;
 
         try {
             const token = await requestGDriveToken();
             await deleteDriveBackupFile(token, file.id);
+            deleted = true;
             showToast('File cadangan berhasil dihapus.');
-            isGDriveRestoring = false;
-            await loadGDriveBackupList(false);
         } catch (err) {
-            isGDriveRestoring = false;
             triggerBtn.disabled = false;
             await showAlert('Gagal Menghapus', err.message || 'File cadangan gagal dihapus dari Google Drive.');
+        } finally {
+            isGDriveRestoring = false;
+            resetMobileViewportScroll();
+        }
+
+        if (deleted) {
+            await loadGDriveBackupList(false);
         }
     };
 
@@ -3102,6 +3181,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 refreshGDriveListBtn.disabled = false;
                 refreshGDriveListBtn.classList.remove('is-spinning');
             }
+            resetMobileViewportScroll();
         }
     };
 
